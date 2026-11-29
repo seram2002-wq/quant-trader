@@ -28,7 +28,7 @@ def quote(code='000001', price=10500, open_=10100, high=10550, low=10050, volume
 class Base(unittest.TestCase):
     def setUp(self):
         surge.SHARED.update(day=datetime.now().strftime('%Y%m%d'), regime=1, leaders=set(), value_rank={},
-                            sector={}, names={}, scan=None)
+                            sector={}, names={}, scan=None, answers={})
 
 
 class Regime(Base):
@@ -138,6 +138,13 @@ class Gpt(Base):
         self.assertEqual([t['code'] for t in targets], ['000000'])         # 3점(최소 4 미만)·미진입은 거름
         self.assertIn('GPT 7점', targets[0]['reason'])
         self.assertEqual(ask.call_count, 3)                                # 남은 자리 3 + 2, 후보 3개뿐
+        v3 = surge.SurgeReentry()
+        v3.log = lambda *a: None
+        v3.load = lambda: {'watches': [], 'stops': {}}
+        v3.save = lambda st: None
+        with mock.patch('trader.gpt.ask', side_effect=fake_ask) as ask:
+            self.assertEqual([t['code'] for t in v3.targets(client, {}, 10)[0]], ['000000'])
+        self.assertEqual(ask.call_count, 0)                                # v2가 물은 답을 그대로 씀
 
     def test_gpt_failure_buys_nothing(self):
         s = surge.SurgeGpt()

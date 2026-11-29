@@ -19,7 +19,7 @@ v1(규칙만)과 v2(v1 + GPT 매수 판단)를 같은 후보·같은 매도로 �
     손절 -7% (장중 아무 때나) / 15:05 ~ 15:15에 현재가를 종가로 보고:
     트레일링(고점 ≥ 매수가 +5% 뒤 고점 × 상승 국면 0.92·그 밖 0.95 × 0.995 이하) / 손실 중 50일선 × 0.995 이하
     / 추세 약화(매수 뒤 3일 연속 하락 + 거래량 ≥ 20일 평균 + 20일선 아래). 매수한 날은 손절만
-GPT (v2만, trader/gpt.py, 하루 GPT_LIMIT회 상한)
+GPT (v2·v3, trader/gpt.py, 둘이 합쳐 하루 GPT_LIMIT회 상한, 같은 날 같은 후보는 한 번만 묻고 답을 같이 씀)
     순위 상위 (남은 자리 + 2)종목에 종목별 자료(시세·추세·수급·공시·뉴스)를 주고 한 번씩 묻는다 → 진입 여부와 1 ~ 10점.
     진입이고 점수가 국면별 최소 점수(4·4·5·5·6) 이상인 종목만 산다. GPT가 실패하거나 상한·시간(150초)에 닿으면 그 종목은 사지 않는다.
 """
@@ -39,11 +39,11 @@ REGIMES = ['강한 상승', '보통 상승', '횡보', '보통 하락', '강한 
 MIX = {0: (0.20, 0.30, 0.15), 1: (0.25, 0.20, 0.20), 2: (0.20, 0.15, 0.30),
        3: (0.15, 0.15, 0.35), 4: (0.15, 0.15, 0.35)}
 MIN_SCORE = [4, 4, 5, 5, 6]
-GPT_LIMIT = 10
+GPT_LIMIT = 12                  # 급등주 v2·v3 합쳐 하루 (같은 후보는 한 번만 물음)
 GPT_TIMEOUT, GPT_DEADLINE = 45, 150     # 한 번 / 전체 최대 초
 INDEX = '069500'                                # KODEX 200 (코스피 대신)
 SHARED = {'day': None, 'hist': {}, 'regime': None, 'leaders': set(), 'value_rank': {}, 'sector': None, 'names': {},
-          'scan': None}
+          'scan': None, 'answers': {}}
 
 
 def regime_of(closes):
@@ -117,7 +117,7 @@ class Surge(Strategy):
     def daily(self, client, today):
         if SHARED['day'] == today:
             return
-        SHARED.update(day=today, hist={}, leaders=set(), value_rank={}, scan=None)
+        SHARED.update(day=today, hist={}, leaders=set(), value_rank={}, scan=None, answers={})
         idx = history(client, INDEX, today, pages=2)
         SHARED['regime'] = regime_of([r['close'] for r in idx])
         if SHARED['sector'] is None:
@@ -314,7 +314,8 @@ def recent_news(name, limit=5):
 
 
 class SurgeGpt(Surge):
-    """v1 + GPT 매수 판단 (같은 후보·같은 순위·같은 매도, 사는 종목만 GPT가 거름) — 2026-11-30 시작"""
+    """v1 + GPT 매수 판단 (같은 후보·같은 순위·같은 매도, 사는 종목만 GPT가 거름) — 2026-11-30 시작
+    v3(재진입)는 아래 SurgeReentry"""
     VERSION = 'v2'
 
     def facts(self, code, name, f, hits, quote, flow):
@@ -335,29 +336,213 @@ class SurgeGpt(Surge):
     def choose(self, client, ranked, left):
         """순위 상위 (left + 2)종목을 GPT에 하나씩 묻고, 통과한 종목을 순위대로 left개.
         15:15 일괄 매도·15:18 밤사이 매수를 늦추지 않게 전체 GPT_DEADLINE초가 지나면 더 묻지 않는다"""
-        from trader import gpt
         regime, started, chosen = SHARED['regime'], time.time(), []
         for code, info, quote, reason in ranked[:left + 2]:
             if len(chosen) >= left or time.time() - started > GPT_DEADLINE:
                 break
-            f, hits = self.metrics[code]
-            try:
-                flow = ', '.join(f"{r['date'][4:]} {r['foreign']:+,}" for r in client.get_ohlc(code)[:5])
-            except Exception:
-                flow = ''
+            key = (code, reason)                    # v2·v3가 같은 날 같은 후보를 다시 묻지 않게 (같은 질문 → 같은 답 재사용)
+            a = SHARED['answers'].get(key)
+            if a is None:
+                a = self.ask_one(client, code, info, quote, reason, regime)
+                if a is None:
+                    continue
+                SHARED['answers'][key] = a
             name = info['name']
-            disc, news = recent_disclosures(code, datetime.now().strftime('%Y%m%d')), recent_news(name)
-            user = (self.facts(code, name, f, hits, quote, flow)
-                    + '\n최근 30일 공시: ' + ('; '.join(disc) if disc else '없음')
-                    + '\n최근 뉴스 제목: ' + ('; '.join(news) if news else '없음'))
-            try:
-                a = gpt.ask(SYSTEM, user, SCHEMA, 'surge_buy', tag='surge_v2', limit=GPT_LIMIT, timeout=GPT_TIMEOUT,
-                            extra={'code': code, 'name': name, 'regime': REGIMES[regime]})
-            except Exception as ex:
-                self.log(f'GPT {name}({code}) 실패 : {ex}')
-                continue
             ok = bool(a['enter']) and a['score'] >= MIN_SCORE[regime]
             self.log(f'GPT {name}({code}) : {"진입" if ok else "거름"} {a["score"]}점 - {a["rationale"][:80]}')
             if ok:
                 chosen.append((code, info, quote, f'{reason} · GPT {a["score"]}점: {a["rationale"][:60]}'))
         return chosen
+
+    def ask_one(self, client, code, info, quote, reason, regime):
+        from trader import gpt
+        f, hits = self.metrics[code]
+        try:
+            flow = ', '.join(f"{r['date'][4:]} {r['foreign']:+,}" for r in client.get_ohlc(code)[:5])
+        except Exception:
+            flow = ''
+        name = info['name']
+        disc, news = recent_disclosures(code, datetime.now().strftime('%Y%m%d')), recent_news(name)
+        user = (self.facts(code, name, f, hits, quote, flow)
+                + '\n최근 30일 공시: ' + ('; '.join(disc) if disc else '없음')
+                + '\n최근 뉴스 제목: ' + ('; '.join(news) if news else '없음'))
+        try:
+            return gpt.ask(SYSTEM, user, SCHEMA, 'surge_buy', tag='surge', limit=GPT_LIMIT, timeout=GPT_TIMEOUT,
+                           extra={'code': code, 'name': name, 'regime': REGIMES[regime], 'version': self.VERSION})
+        except Exception as ex:
+            self.log(f'GPT {name}({code}) 실패 : {ex}')
+            return None
+
+
+# ---------------------------------------------------------------- v3: 재진입
+# v3 = v2 + 재진입 (프리즘 docs/REENTRY_V3_LIVE_ko.md 2절을 줄여서 다시 씀) — 2026-11-30 시작
+#
+# 등록   : 이 장부에서 손절(-7% 또는 재진입 손절선)로 판 종목. 기준 가격 L = 매수 전 20거래일 종가 중 매수가보다 낮은
+#          가장 높은 값 (= 돌파했던 가격대, 프리즘은 GPT 시나리오의 지지선). 그런 값이 없으면 등록 안 함.
+#          프리즘의 "보류·차단 종목" 등록과 "2차 지지(SS)" 병행 기록은 뺌
+# 감시   : 손절한 날부터 최대 60거래일, 최대 3번 다시 삼. 종가 < L × 0.97이면 5거래일 흔들기 확인 기간:
+#          그 안에 종가 ≥ L이면 정상 감시로, 종가 < L × 0.90이면 끝(deep), 5일 동안 회복 못 하면 끝(expire)
+# 신호 (15:00 현재가를 종가로)
+#          재돌파   : 감시 중 L 아래 종가가 있었고, 전일 종가 ≤ L < 현재가 ≤ L × 1.03
+#          눌림 지지: 전일 종가 ≥ L, 오늘 저가 L × 0.97 ~ 1.03, 현재가 L ~ L × 1.05,
+#                     목표(직전 60거래일 고가까지 거리의 80%) 손익비 ≥ 국면 기준(1.0·1.2·1.3·1.5·1.8)
+#          흔들기 후 회복 (확인 기간 안에서는 이것만): L < 현재가 ≤ L × 1.05, 추정 오늘 거래량(지금 ÷ 0.85) ≥ 20일 평균
+# 손절   : 재돌파·눌림 = max(L × 0.97과 진입 × 0.90 중 큰 값, 진입 × (1 - 국면 최대 손절폭 7·7·6·5·5%))
+#          흔들기 후 회복 = max(흔들기 저점 × 0.99, 진입 × (1 - 국면 최대 손절폭)). 장중 손절선 × 0.995 이하면 매도
+# 그 밖  : 하루 최대 2종목(정규 매수 3종목과 별도), 손절 다음 거래일은 쉼(흔들기 후 회복은 예외), 보유 중이면 안 삼.
+#          GPT 재점검을 정규 매수와 같은 질문으로 거침. 매수 뒤 다른 매도 규칙은 v1과 같음
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+REENTRY_DAILY, REENTRY_TRIES, REENTRY_DAYS, VOLUME_SHARE = 2, 3, 60, 0.85
+RR_FLOOR = [1.0, 1.2, 1.3, 1.5, 1.8]
+MAX_LOSS = [0.07, 0.07, 0.06, 0.05, 0.05]
+DATA = Path(__file__).resolve().parent.parent / 'data'
+
+
+def reference_level(rows, bought, avg):
+    """매수 전 20거래일 종가 중 매수가보다 낮은 가장 높은 값 (없으면 None)"""
+    before = [r['close'] for r in rows if r['date'] < bought][-20:]
+    below = [c for c in before if c < avg]
+    return max(below) if below else None
+
+
+def campaign(rows, L, start):
+    """start(손절일, 포함)부터 확정 일봉으로 감시 상태 재생. {'ended', 'window', 'window_low', 'below', 'days'}"""
+    st = {'ended': None, 'window': None, 'window_low': None, 'below': False, 'days': 0}
+    for r in [r for r in rows if r['date'] >= start]:
+        c = r['close']
+        st['days'] += 1
+        if st['days'] > REENTRY_DAYS + 1:
+            st['ended'] = 'horizon'
+            break
+        if st['window'] is not None:
+            st['window'] += 1
+            st['window_low'] = min(st['window_low'], r['low'])
+            if c >= L:
+                st['window'], st['window_low'] = None, None
+            elif c < L * 0.90:
+                st['ended'] = 'deep'
+                break
+            elif st['window'] >= 5:
+                st['ended'] = 'expire'
+                break
+        elif c < L * 0.97:
+            st['window'], st['window_low'] = 0, r['low']
+        if c < L:
+            st['below'] = True
+    return st
+
+
+def reentry_signal(rows, L, st, quote, regime):
+    """(신호 이름, 손절선) 또는 None. 현재가를 오늘 종가로 본다"""
+    p, lo = quote['price'], quote['low']
+    prev = rows[-1]['close']
+    max_loss = MAX_LOSS[regime]
+    if st['window'] is not None:
+        vma20 = np.mean([r['volume'] for r in rows[-20:]])
+        if L < p <= L * 1.05 and quote['volume'] / VOLUME_SHARE >= vma20:
+            return '흔들기 후 회복', max(min(st['window_low'], lo) * 0.99, p * (1 - max_loss))
+        return None
+    stop = max(max(L * 0.97, p * 0.90), p * (1 - max_loss))
+    if st['below'] and prev <= L < p <= L * 1.03:
+        return '재돌파', stop
+    if prev >= L and L * 0.97 <= lo <= L * 1.03 and L <= p <= L * 1.05:
+        res = max(r['high'] for r in rows[-60:])
+        if res > p > stop and (0.8 * (res - p)) / (p - stop) >= RR_FLOOR[regime]:
+            return '눌림 지지', stop
+    return None
+
+
+class SurgeReentry(SurgeGpt):
+    """v2 + 재진입 (손절한 종목을 기준 가격 재돌파·눌림 지지·흔들기 후 회복 때 다시 삼, GPT 재점검) — 2026-11-30 시작"""
+    VERSION = 'v3'
+    book = 'paper_surge_v3'             # 실행기가 config의 장부 이름으로 바꿔 끼운다
+
+    def state_path(self):
+        return DATA / self.book / 'reentry.json'
+
+    def load(self):
+        p = self.state_path()
+        return json.loads(p.read_text(encoding='utf-8')) if p.exists() else {'watches': [], 'stops': {}}
+
+    def save(self, st):
+        p = self.state_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding='utf-8')
+
+    def should_sell(self, info, position, quote, now=None):
+        st = self.load()
+        code, p = quote['code'], quote['price']
+        stop = st['stops'].get(code)
+        if stop and 0 < p <= stop * (1 - WICK):
+            reason = f'재진입 손절 : 손절선 {stop:,.0f} 아래 (매입가 대비 {p / position["avg_price"] - 1:+.1%})'
+        else:
+            reason = super().should_sell(info, position, quote, now)
+        if reason:
+            self.on_exit(st, code, position, info, reason, (now or datetime.now()).strftime('%Y%m%d'))
+        return reason
+
+    def on_exit(self, st, code, position, info, reason, today):
+        """판 종목 정리: 재진입 포지션이면 그 시도를 닫고, 처음 산 종목이 손절이면 감시 등록"""
+        stop = st['stops'].pop(code, None)
+        stopped = reason.startswith(('손절', '재진입 손절'))
+        live = [w for w in st['watches'] if w['code'] == code and not w.get('ended')]
+        if stop is not None and live:
+            live[-1]['attempts'][-1].update(exit=today, stopped=stopped)
+        elif stopped and info and not live:
+            bought = position.get('time', '')[:10].replace('-', '')
+            L = reference_level(info['rows'], bought, position['avg_price'])
+            if L:
+                st['watches'].append({'code': code, 'name': position.get('name', code), 'L': L,
+                                      'start': today, 'attempts': []})
+                self.log(f'재진입 감시 등록 : {position.get("name", code)}({code}) 기준 가격 {L:,.0f}')
+        self.save(st)
+
+    def reentries(self, client, holdings, today, limit):
+        """오늘 재진입 신호 [(code, info, quote, reason, stop)], 최대 limit개"""
+        st, out = self.load(), []
+        regime = SHARED['regime']
+        for w in st['watches']:
+            if w.get('ended') or w['code'] in holdings or len(out) >= limit or w['start'] == today:
+                continue                                        # 손절한 날은 감시 시작 전
+            rows = self.rows_of(client, w['code'], today)
+            c = campaign(rows, w['L'], w['start'])
+            if c['ended']:
+                w['ended'] = c['ended']
+                self.log(f'재진입 감시 끝 : {w["name"]}({w["code"]}) {c["ended"]}')
+                continue
+            tries = w['attempts']
+            if len(tries) >= REENTRY_TRIES or (tries and tries[-1].get('exit') in (None, today)):
+                continue                                        # 들고 있거나 오늘 판 종목
+            quote = client.get_price(w['code'])
+            sig = reentry_signal(rows, w['L'], c, quote, regime)
+            if not sig:
+                continue
+            rested = not (tries and tries[-1].get('stopped') and tries[-1]['exit'] == rows[-1]['date'])
+            if not rested and sig[0] != '흔들기 후 회복':
+                continue                                        # 손절 다음 거래일은 쉼
+            info = {'rows': rows, 'name': w['name']}
+            n = len(tries) + 1
+            self.metrics[w['code']] = (features(info, quote), [f'재진입 {sig[0]} {n}/{REENTRY_TRIES}'])
+            reason = f'재진입 {sig[0]} ({n}/{REENTRY_TRIES}번째, 기준 가격 {w["L"]:,.0f}, 손절선 {sig[1]:,.0f})'
+            out.append((w['code'], info, quote, reason, sig[1]))
+        self.save(st)
+        return out
+
+    def targets(self, client, holdings, max_positions):
+        keep_new, report = super().targets(client, holdings, max_positions)
+        today = datetime.now().strftime('%Y%m%d')
+        taken = {t['code'] for t in keep_new}
+        left = min(REENTRY_DAILY, max_positions - len(taken))
+        sigs = self.reentries(client, taken, today, left + 2) if left > 0 else []
+        stops = {s[0]: s[4] for s in sigs}
+        chosen = self.choose(client, [s[:4] for s in sigs], left) if sigs else []
+        st = self.load()
+        for code, info, quote, reason in chosen:
+            st['stops'][code] = stops[code]
+            w = [w for w in st['watches'] if w['code'] == code and not w.get('ended')][-1]
+            w['attempts'].append({'date': today, 'signal': reason, 'stop': stops[code]})
+        self.save(st)
+        report += f', 재진입 신호 {len(sigs)}, 재진입 매수 {", ".join(c[1]["name"] for c in chosen) or "없음"}'
+        return keep_new + [{'code': c[0], 'name': c[1]['name'], 'kind': 'stock', 'reason': c[3]} for c in chosen], report

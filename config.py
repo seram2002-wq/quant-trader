@@ -54,6 +54,10 @@ STRATEGIES = [
     {'strategy': 'surge.SurgeGpt', 'account': 'paper', 'book': 'paper_surge_v2',
      'capital': 10_000_000, 'budget': 0.10, 'max_positions': 10,
      'channel': 'PAPER_SLACK_CHANNEL', 'order': 2},
+    # v3 = v2 + 재진입 (손절한 종목을 기준 가격 재돌파·눌림 지지·흔들기 후 회복 때 다시 삼, 하루 2종목, 감시당 3번)
+    {'strategy': 'surge.SurgeReentry', 'account': 'paper', 'book': 'paper_surge_v3',
+     'capital': 10_000_000, 'budget': 0.10, 'max_positions': 10,
+     'channel': 'PAPER_SLACK_CHANNEL', 'order': 2},
     # 실험: 멀티팩터 (15:05 종목 교체, 다음 날까지 보유)
     # 2026-11-18 백테스트에서 기준(연 10%)을 못 넘어 보류
     # {'strategy': 'multi_factor.MultiFactor', 'account': 'paper',
