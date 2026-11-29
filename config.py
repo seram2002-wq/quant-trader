@@ -45,6 +45,15 @@ STRATEGIES = [
     {'strategy': 'overnight_etf.OvernightEtfV2', 'account': 'paper', 'book': 'paper_overnight_etf_v2',
      'capital': 10_000_000, 'budget': 0.95, 'max_positions': 1,
      'channel': 'PAPER_SLACK_CHANNEL', 'slippage': 0.0},
+    # 실험: 급등주 (프리즘 규칙, 15:00 ~ 15:15 하루 최대 3종목, 며칠 보유, 손절·트레일링·50일선·추세 약화). 11-30 시작
+    # 일봉 재현은 탈락(docs 24절). v1 규칙만 / v2 = v1 + GPT 매수 판단 (하루 GPT 10회 상한), GPT 몫만 비교
+    # order 2: 첫 판단 때 일봉 약 120회 조회가 다른 장부를 늦추지 않게 맨 뒤에 돈다
+    {'strategy': 'surge.Surge', 'account': 'paper', 'book': 'paper_surge',
+     'capital': 10_000_000, 'budget': 0.10, 'max_positions': 10,
+     'channel': 'PAPER_SLACK_CHANNEL', 'order': 2},
+    {'strategy': 'surge.SurgeGpt', 'account': 'paper', 'book': 'paper_surge_v2',
+     'capital': 10_000_000, 'budget': 0.10, 'max_positions': 10,
+     'channel': 'PAPER_SLACK_CHANNEL', 'order': 2},
     # 실험: 멀티팩터 (15:05 종목 교체, 다음 날까지 보유)
     # 2026-11-18 백테스트에서 기준(연 10%)을 못 넘어 보류
     # {'strategy': 'multi_factor.MultiFactor', 'account': 'paper',

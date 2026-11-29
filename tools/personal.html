@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 장부</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e3e3e0;--up:#d6336c;--down:#1c7ed6;--chip:#efefec}
+@media (prefers-color-scheme:dark){:root{--bg:#111113;--card:#1c1c1f;--ink:#f2f2f2;--sub:#9a9aa0;--line:#2c2c30;--up:#ff6b8f;--down:#5aa9ff;--chip:#2a2a2e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:28px 0 10px}
+select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.sub{color:var(--sub);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{font-size:14px;margin:0 0 2px;display:flex;justify-content:space-between;gap:8px}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--chip);color:var(--sub);white-space:nowrap}
+.tag.mock{background:var(--up);color:#fff}
+.big{font-size:22px;font-weight:600;margin:6px 0 2px}
+.up{color:var(--up)}.down{color:var(--down)}
+.desc{font-size:12px;color:var(--sub);margin-top:8px}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--sub);font-weight:500}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.empty{padding:16px;color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>내 장부</h1>
+  <select id="day" aria-label="날짜"></select>
+  <span class="sub">평가액은 매입가 기준 · 실시간 잔고는 슬랙 잔고판</span>
+</header>
+
+<div class="grid" id="books"></div>
+
+<h2>이날 매매와 이유</h2>
+<div class="wrap" id="trades"></div>
+
+<h2>GPT 판단 (급등주 v2)</h2>
+<div id="gpt"></div>
+
+<h2>v3 후보와 빠진 이유</h2>
+<div class="wrap" id="cands"></div>
+</main>
+<script>
+const won = x => Math.round(x).toLocaleString('ko-KR');
+const pct = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(2) + '%';
+const cls = x => x > 0 ? 'up' : x < 0 ? 'down' : '';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dd = d => d ? `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}` : '';
+
+async function load(day) {
+  const r = await fetch('/data' + (day ? '?day=' + day : ''));
+  const d = await r.json();
+  const sel = document.getElementById('day');
+  sel.innerHTML = d.days.map(x => `<option value="${x}" ${x === d.day ? 'selected' : ''}>${dd(x)}</option>`).join('');
+
+  document.getElementById('books').innerHTML = d.books.map(b => `
+    <div class="card">
+      <h3><span>${esc(b.label)}</span><span class="tag ${b.account === 'mock' ? 'mock' : ''}">${b.account === 'mock' ? '모의계좌' : '가상'}</span></h3>
+      <div class="big ${cls(b.ret)}">${pct(b.ret)}</div>
+      <div class="sub">평가 ${won(b.equity)}원 · 실현 <span class="${cls(b.realized)}">${won(b.realized)}</span>원</div>
+      <div class="sub">매도 ${b.closed}건 · 승 ${b.wins}건${b.closed ? ` (${Math.round(b.wins / b.closed * 100)}%)` : ''} · 이날 <span class="${cls(b.day_realized)}">${won(b.day_realized)}</span>원</div>
+      ${b.positions.length ? `<div class="sub">보유: ${b.positions.map(p => `${esc(p.name)} ${p.qty}주`).join(', ')}</div>` : ''}
+      ${b.desc ? `<div class="desc">${esc(b.desc)}</div>` : ''}
+    </div>`).join('');
+
+  const rows = d.books.flatMap(b => b.trades.map(t => ({...t, label: b.label})))
+    .sort((a, b) => a.hhmm.localeCompare(b.hhmm));
+  document.getElementById('trades').innerHTML = rows.length ? `<table>
+    <tr><th>시각</th><th>장부</th><th>구분</th><th>종목</th><th class="n">수량</th><th class="n">가격</th><th class="n">손익</th><th>이유</th></tr>
+    ${rows.map(t => `<tr><td>${t.hhmm.slice(0,2)}:${t.hhmm.slice(2)}</td><td>${esc(t.label)}</td>
+      <td>${t.side === 'BUY' ? '매수' : '매도'}</td><td>${esc(t.name)} <span class="sub">${t.code}</span></td>
+      <td class="n">${t.qty}</td><td class="n">${won(t.price)}</td>
+      <td class="n ${cls(t.profit)}">${t.profit == null ? '' : won(t.profit)}</td><td>${esc(t.reason)}</td></tr>`).join('')}
+  </table>` : '<div class="empty">이날 매매 없음</div>';
+
+  document.getElementById('gpt').innerHTML = d.gpt.length ? `<div class="grid">${d.gpt.map(g => `
+    <div class="card">
+      <h3><span>${esc(g.name)} <span class="sub">${esc(g.code)}</span></span>
+        <span class="tag ${g.enter ? 'mock' : ''}">${g.error ? '실패' : `${g.enter ? '진입' : '미진입'} ${g.score ?? ''}점`}</span></h3>
+      <div class="sub">${esc(g.time)} · 국면 ${esc(g.regime)}</div>
+      ${g.error ? `<div class="desc">${esc(g.error)}</div>` : `
+      <div class="desc" style="color:var(--ink)">${esc(g.rationale)}</div>
+      <div class="desc"><b>위험</b> ${esc(g.risks)}</div>
+      <div class="desc"><b>가격</b> ${esc(g.valuation)}</div>
+      <div class="desc"><b>업종</b> ${esc(g.sector_view)}</div>`}
+    </div>`).join('')}</div>` : '<div class="wrap"><div class="empty">이날 GPT 판단 없음</div></div>';
+
+  document.getElementById('cands').innerHTML = d.candidates.length ? `<table>
+    <tr><th>시각</th><th>종목</th><th>업종</th><th class="n">시가 대비</th><th class="n">업종 대비</th><th>판단</th><th>이유</th></tr>
+    ${d.candidates.map(c => `<tr><td>${esc(c.hhmm)}</td><td>${esc(c.name)} <span class="sub">${c.code}</span></td>
+      <td>${esc(c.sector)}</td><td class="n ${cls(c.r_open)}">${pct(c.r_open)}</td>
+      <td class="n ${cls(c.spread)}">${c.spread == null ? '' : pct(c.spread)}</td>
+      <td>${c.passed ? '통과' : '<span class="down">제외</span>'}</td><td>${esc(c.why)}</td></tr>`).join('')}
+  </table>` : '<div class="empty">이날 v3 후보 기록 없음</div>';
+}
+document.getElementById('day').addEventListener('change', e => load(e.target.value));
+load();
+</script>
+</body>
+</html>

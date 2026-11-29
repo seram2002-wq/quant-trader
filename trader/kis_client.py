@@ -182,6 +182,9 @@ class KISClient:
             'vwap': value / volume if volume else 0.0,
             'status': out.get('iscd_stat_cls_code') or '',   # 51 관리, 52 투자위험, 53 투자경고, 58 거래정지 등
             'warn': out.get('mrkt_warn_cls_code') or '',     # 00 없음, 01 투자주의, 02 투자경고, 03 투자위험
+            'mcap': self._num(out, 'hts_avls') * 1e8,         # 시가총액 (억 원 → 원)
+            'per': self._num(out, 'per'),
+            'pbr': self._num(out, 'pbr'),
         }
 
     def get_us_change(self, symbol, exchange):
@@ -236,6 +239,19 @@ class KISClient:
                              'foreign': int(self._num(r, 'frgn_ntby_qty'))})
         rows.sort(key=lambda x: x['date'], reverse=True)
         return rows
+
+    def get_daily(self, code, start, end):
+        """start ~ end(YYYYMMDD) 일봉, 한 번에 최대 100거래일 (오래된 날짜가 맨 앞, 수정주가)"""
+        data = self._get('/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice',
+                         'FHKST03010100',
+                         {'FID_COND_MRKT_DIV_CODE': 'J', 'FID_INPUT_ISCD': code,
+                          'FID_INPUT_DATE_1': start, 'FID_INPUT_DATE_2': end,
+                          'FID_PERIOD_DIV_CODE': 'D', 'FID_ORG_ADJ_PRC': '0'})
+        rows = [{'date': r['stck_bsop_date'], 'open': int(self._num(r, 'stck_oprc')),
+                 'high': int(self._num(r, 'stck_hgpr')), 'low': int(self._num(r, 'stck_lwpr')),
+                 'close': int(self._num(r, 'stck_clpr')), 'volume': int(self._num(r, 'acml_vol'))}
+                for r in data.get('output2', []) or [] if r.get('stck_bsop_date')]
+        return sorted(rows, key=lambda x: x['date'])
 
     def get_minute_bars(self, code, end='153000'):
         """오늘 정규장 1분봉 (09:00 ~ end, 시간순). 한 번에 30개씩 거꾸로 받아 이어 붙인다.
