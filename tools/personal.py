@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import config                                        # noqa: E402
-from tools.dashboard import trades                   # noqa: E402
+from tools.dashboard import bars, trades             # noqa: E402
 from tools.team_export import books as list_books    # noqa: E402
 
 DATA = ROOT / 'data'
@@ -202,6 +202,23 @@ def reports(root=DATA, strategies=None, doc=DOC):
             if summary.exists() else []}
 
 
+def trade_bars(code, start, end, root=DATA):
+    """산 날 ~ 판 날 분봉 (data/minute/YYYYMMDD/<code>.csv). 하루를 넘으면 5분봉으로 줄임. 없는 날은 missing에"""
+    days = sorted(p.name for p in (root / 'minute').glob('2*') if p.is_dir() and start <= p.name <= end)
+    out, missing = [], []
+    for d in sorted(set(days) | {start, end}):
+        b = bars(d, code, root)
+        if b is None:
+            missing.append(d)
+            continue
+        if start != end:
+            b = b.assign(k=b['hhmm'].str[:3] + (b['hhmm'].str[3].astype(int) // 5 * 5).astype(str)) \
+                 .groupby('k').agg(hhmm=('hhmm', 'first'), high=('high', 'max'), low=('low', 'min'), close=('close', 'last')).reset_index()
+        out += [{'day': d, 'hhmm': r.hhmm, 'close': float(r.close), 'high': float(r.high), 'low': float(r.low)}
+                for r in b.itertuples()]
+    return {'bars': out, 'missing': missing}
+
+
 TABS = {'/history': history, '/watch': watchlist, '/reports': reports}
 
 
@@ -212,6 +229,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, PAGE.read_bytes(), 'text/html; charset=utf-8')
         elif u.path in TABS:
             self.send(200, json.dumps(TABS[u.path](), ensure_ascii=False, default=str).encode('utf-8'))
+        elif u.path == '/bars':
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            code, start, end = q.get('code', ''), q.get('from', ''), q.get('to', '')
+            if not (re.fullmatch(r'[0-9A-Z]{6}', code) and re.fullmatch(r'\d{8}', start) and re.fullmatch(r'\d{8}', end)):
+                return self.send(400, b'{"error": "code=XXXXXX&from=YYYYMMDD&to=YYYYMMDD"}')
+            self.send(200, json.dumps(trade_bars(code, start, end), ensure_ascii=False).encode('utf-8'))
         elif u.path == '/data':
             day = (parse_qs(u.query).get('day') or [None])[0]
             if day and not (day.isdigit() and len(day) == 8):

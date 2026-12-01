@@ -78,6 +78,19 @@ class Personal(unittest.TestCase):
         v = personal.reports(root=self.tmp, strategies=self.specs, doc=doc)['versions'][0]
         self.assertEqual((v['book'], v['closed'], v['first'], v['judge']), ('paper_close_reversal', 2, '20261126', '기준'))
 
+    def test_trade_bars_one_day_minute_multi_day_five_minute(self):
+        for day in ('20261127', '20261130'):
+            d = self.tmp / 'minute' / day
+            d.mkdir(parents=True)
+            (d / '069500.csv').write_text('date,time,open,high,low,close,volume,value\n' + ''.join(
+                f'{day},09{m:02d}00,100,{101 + m},{99 - m},{100 + m},1,1\n' for m in range(10)), encoding='utf-8')
+        one = personal.trade_bars('069500', '20261127', '20261127', root=self.tmp)
+        self.assertEqual((len(one['bars']), one['missing']), (10, []))
+        two = personal.trade_bars('069500', '20261127', '20261201', root=self.tmp)
+        self.assertEqual(two['missing'], ['20261201'])                     # 오늘 분봉은 장 마감 뒤에 생김
+        self.assertEqual(len(two['bars']), 4)                              # 이틀 × 5분봉 2개
+        self.assertEqual(two['bars'][0], {'day': '20261127', 'hhmm': '0900', 'close': 104.0, 'high': 105.0, 'low': 95.0})
+
     def test_other_day_has_no_candidates(self):
         d = personal.data('20261126', root=self.tmp, strategies=self.specs, doc=self.doc)
         self.assertEqual(d['books'][0]['day_realized'], 200)

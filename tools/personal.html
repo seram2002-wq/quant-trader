@@ -186,14 +186,15 @@ function tipAt(box, html, x, y) {
   t.style.left = Math.max(0, Math.min(x + 12, box.clientWidth - w)) + 'px';
   t.style.top = Math.max(0, y - 10) + 'px';
 }
-function frame(box, lo, hi, H, ml, mr, fmt) {
+function frame(box, lo, hi, H, ml, mr, fmt, zero = true) {
   const W = Math.max(280, box.clientWidth - 28), mt = 8, mb = 22;
   const svg = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img'}, box);
-  [lo, hi] = [Math.min(lo, 0), Math.max(hi, 0)];
+  if (zero) [lo, hi] = [Math.min(lo, 0), Math.max(hi, 0)];
+  else { const pad = (hi - lo) * 0.06 || hi * 0.01; [lo, hi] = [lo - pad, hi + pad]; }
   if (hi === lo) hi = lo + 1;
   const y = v => mt + (hi - v) / (hi - lo) * (H - mt - mb);
   for (const v of ticks(lo, hi)) {
-    svgEl('line', {x1: ml, x2: W - mr, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--sub)' : 'var(--grid)', 'stroke-width': 1}, svg);
+    svgEl('line', {x1: ml, x2: W - mr, y1: y(v), y2: y(v), stroke: zero && v === 0 ? 'var(--sub)' : 'var(--grid)', 'stroke-width': 1}, svg);
     svgEl('text', {x: ml - 6, y: y(v) + 4, 'text-anchor': 'end'}, svg).textContent = minus(fmt(v));
   }
   return {svg, W, y, x0: ml, x1: W - mr, mb, H};
@@ -241,6 +242,38 @@ function barChart(box, items, fmt) {               // 거래별 수익률: 오�
     hit.addEventListener('mousemove', ev => { const r = f.svg.getBoundingClientRect(); tipAt(box, d.tip, ev.clientX - r.left, ev.clientY - r.top); bar.style.opacity = .7; });
     hit.addEventListener('mouseleave', () => { box.querySelector('.tip').hidden = true; bar.style.opacity = 1; });
   });
+}
+
+function priceChart(box, bars, t) {            // 거래 하나: 그 기간 분봉 종가 선 + 산 곳 ▲ · 판 곳 ▼ (모양과 글자로 구분, 색만으로 구분하지 않음)
+  box.innerHTML = '';
+  const day = s => s.slice(0, 10).replace(/-/g, ''), hm = s => s.slice(11, 16).replace(':', '');
+  const at = (d, h) => { let k = -1; bars.forEach((b, i) => { if (b.day === d && b.hhmm <= h) k = i; }); return k < 0 ? bars.findIndex(b => b.day === d) : k; };
+  const marks = [{i: at(day(t.buy_time), hm(t.buy_time)), p: t.buy_price, up: true, label: '산 곳'},
+                 {i: at(day(t.sell_time), hm(t.sell_time)), p: t.sell_price, up: false, label: '판 곳'}].filter(m => m.i >= 0);
+  const vals = bars.flatMap(b => [b.low, b.high]).concat(marks.map(m => m.p));
+  const f = frame(box, Math.min(...vals), Math.max(...vals), 200, 64, 12, v => won(v), false);
+  const x = i => f.x0 + i / Math.max(1, bars.length - 1) * (f.x1 - f.x0);
+  bars.forEach((b, i) => { if (i && b.day !== bars[i - 1].day) svgEl('line', {x1: x(i), x2: x(i), y1: 8, y2: f.H - f.mb, stroke: 'var(--grid)', 'stroke-dasharray': '3 3'}, f.svg); });
+  [...new Set(bars.map(b => b.day))].forEach(d => { const i = bars.findIndex(b => b.day === d);
+    svgEl('text', {x: x(i) + 2, y: f.H - 6}, f.svg).textContent = `${d.slice(4, 6)}-${d.slice(6)}`; });
+  svgEl('path', {d: bars.map((b, i) => `${i ? 'L' : 'M'}${x(i)},${f.y(b.close)}`).join(''), fill: 'none', stroke: 'var(--s1)', 'stroke-width': 1.5}, f.svg);
+  marks.forEach(m => {
+    const cx = x(m.i), cy = f.y(m.p), s = 7;
+    svgEl('path', {d: m.up ? `M${cx},${cy} l${-s},${s * 1.6} l${2 * s},0 z` : `M${cx},${cy} l${-s},${-s * 1.6} l${2 * s},0 z`,
+                   fill: m.up ? 'var(--up)' : 'var(--down)', stroke: 'var(--card)', 'stroke-width': 2}, f.svg);
+    const ty = m.up ? cy + s * 1.6 + 13 : cy - s * 1.6 - 5, right = cx > (f.x0 + f.x1) / 2;
+    svgEl('text', {x: cx, y: ty, 'text-anchor': right ? 'end' : 'start', style: 'fill:var(--ink)'}, f.svg).textContent = `${m.label} ${won(m.p)}`;
+  });
+  const cross = svgEl('line', {y1: 8, y2: f.H - f.mb, stroke: 'var(--sub)', visibility: 'hidden'}, f.svg);
+  const hit = svgEl('rect', {x: f.x0, y: 0, width: f.x1 - f.x0, height: f.H, fill: 'transparent'}, f.svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = f.svg.getBoundingClientRect(), px = (ev.clientX - r.left) * f.W / r.width;
+    const i = Math.max(0, Math.min(bars.length - 1, Math.round((px - f.x0) / (f.x1 - f.x0) * (bars.length - 1)))), b = bars[i];
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+    tipAt(box, `${b.day.slice(4, 6)}-${b.day.slice(6)} ${b.hhmm.slice(0, 2)}:${b.hhmm.slice(2)}<div><b>${won(b.close)}</b> <span class="sub">고 ${won(b.high)} · 저 ${won(b.low)}</span></div>`,
+          x(i) * r.width / f.W, 20);
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); box.querySelector('.tip').hidden = true; });
 }
 
 function hbarChart(box, items, fmt) {               // 장부별 손익 합 (가로 막대, 값은 막대 끝에 글자색으로)
@@ -329,7 +362,17 @@ const gptCard = g => `
   </div>`;
 
 // ---------------------------------------------------------------- 거래 내역 · 인사이트
-let hist = null, histBook = '';
+let hist = null, histBook = '', histRows = [];
+document.addEventListener('toggle', async e => {      // 가격 차트는 펼칠 때 그 거래 기간 분봉만 받아서 그림
+  const d = e.target;
+  if (!d.classList?.contains('pc') || !d.open || d.dataset.done) return;
+  d.dataset.done = 1;
+  const t = histRows[+d.dataset.i], box = d.querySelector('.chart');
+  const q = await getJSON(`/bars?code=${t.code}&from=${t.buy_time.slice(0, 10).replace(/-/g, '')}&to=${t.sell_time.slice(0, 10).replace(/-/g, '')}`);
+  if (!q.bars.length) { box.innerHTML = '<div class="empty">저장된 분봉 없음 (분봉은 장 마감 뒤 저장)</div>'; return; }
+  plot(box, () => priceChart(box, q.bars, t));
+  if (q.missing.length) box.insertAdjacentHTML('afterend', `<div class="sub">분봉 없는 날: ${q.missing.map(dd).join(', ')}</div>`);
+}, true);
 function renderHist() {
   const rows = hist.trades.filter(r => !histBook || r.book === histBook);
   const b = histBook ? hist.books.find(x => x.book === histBook).stats : summarize(rows);
@@ -340,14 +383,16 @@ function renderHist() {
     + kpi('이익 ÷ 손실', b.pf == null ? '-' : b.pf.toFixed(2), '1 이상이면 번 것') + kpi('평균 보유', b.avg_days.toFixed(1) + '일')
     + kpi('손익 합', won(b.profit) + '원', '', cls(b.profit)) : '';
   $('hist-count').textContent = rows.length + '건';
+  histRows = rows;
   const bars = rows.slice().reverse().map(r => ({v: r.ret,
     tip: `<b>${esc(r.name)}</b> <span class="sub">${esc(r.label)}</span><div>${esc(r.buy_time.slice(5, 10))} → ${esc(r.sell_time.slice(5, 10))} · <b class="${cls(r.ret)}">${pct(r.ret)}</b> (${won(r.profit)}원)</div>`}));
   plot($('hist-chart'), () => barChart($('hist-chart'), bars, pct));
   $('hist').innerHTML = table(['매도일', '장부', '종목', '보유#', '수익률#', '손익#', '산 이유 · 판 이유'],
-    rows.map(r => `<tr><td>${esc(r.sell_time.slice(0, 10))}</td><td>${esc(r.label)}</td>
+    rows.map((r, i) => `<tr><td>${esc(r.sell_time.slice(0, 10))}</td><td>${esc(r.label)}</td>
       <td>${esc(r.name)} <span class="sub">${r.code}</span><div class="sub">${won(r.buy_price)} → ${won(r.sell_price)}</div></td>
       <td class="n">${r.days ? r.days + '일' : '당일'}</td><td class="n ${cls(r.ret)}">${pct(r.ret)}</td><td class="n ${cls(r.profit)}">${won(r.profit)}</td>
       <td><div>${esc(r.buy_reason)}</div><div class="sub">→ ${esc(r.sell_reason)}</div>
+        <details class="pc" data-i="${i}"><summary>가격 차트</summary><div class="chart"></div></details>
         ${r.gpt ? `<details><summary>GPT 근거 ${r.gpt.score}점</summary><div class="desc" style="color:var(--ink)">${esc(r.gpt.rationale)}</div>
           <div class="desc"><b>위험</b> ${esc(r.gpt.risks)}</div><div class="desc"><b>가격</b> ${esc(r.gpt.valuation)}</div>
           <div class="desc"><b>업종</b> ${esc(r.gpt.sector_view)}</div></details>` : ''}</td></tr>`),
