@@ -1,4 +1,4 @@
-"""개인 페이지: 내 장부들(모의·가상)의 성적, 그날 매매와 이유, v3 후보와 빠진 이유. 이 PC에서만 열린다
+"""개인 페이지 (프리즘 대시보드 틀): 대시보드 · AI 판단 · 거래 내역 · 관심 종목 · 인사이트 · 운영 보고서. 이 PC에서만 열린다
 
     python -m tools.personal           http://localhost:8643 을 연다 (팀 전광판 8642와 따로)
 
@@ -8,6 +8,7 @@
 """
 import json
 import os
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -100,11 +101,117 @@ def data(day=None, root=DATA, strategies=None, doc=DOC):
                                 desc.get(b['book'], '')) for b in bs]}
 
 
+def gpt_index(root=DATA):
+    """{(날짜, 종목): GPT 답} 모든 날 (거래 내역에 매수 근거 전문을 붙이려고)"""
+    out = {}
+    for p in sorted((root / 'gpt').glob('*.jsonl')):
+        for line in p.read_text(encoding='utf-8').splitlines():
+            r = json.loads(line)
+            if r.get('answer'):
+                out[(p.stem, r['extra'].get('code', ''))] = r['answer']
+    return out
+
+
+def paired(book, root=DATA):
+    """매수·매도를 종목별로 짝지은 거래 (한 종목은 한 번에 하나만 보유하는 장부라 순서대로 짝지음)"""
+    t = trades(book, root)
+    open_, out = {}, []
+    for r in t.itertuples():
+        if r.side == 'BUY':
+            open_[r.code] = r
+        elif r.code in open_:
+            b = open_.pop(r.code)
+            cost = float(b.amount) + float(b.fee)
+            profit = float(r.profit) if not pd.isna(r.profit) else 0.0
+            out.append({'code': r.code, 'name': r.name, 'buy_time': b.time, 'sell_time': r.time,
+                        'buy_price': float(b.price), 'sell_price': float(r.price), 'qty': int(r.qty),
+                        'profit': profit, 'ret': profit / cost if cost else 0.0,
+                        'days': (pd.Timestamp(r.time).normalize() - pd.Timestamp(b.time).normalize()).days,
+                        'buy_reason': '' if pd.isna(b.reason) else str(b.reason),
+                        'sell_reason': '' if pd.isna(r.reason) else str(r.reason)})
+    return out
+
+
+def stats(rows):
+    if not rows:
+        return {'n': 0}
+    p = [r['profit'] for r in rows]
+    win, loss = [r['ret'] for r in rows if r['profit'] > 0], [r['ret'] for r in rows if r['profit'] <= 0]
+    gain, lost = sum(x for x in p if x > 0), -sum(x for x in p if x <= 0)
+    return {'n': len(rows), 'win_rate': len(win) / len(rows), 'avg_win': sum(win) / len(win) if win else 0,
+            'avg_loss': sum(loss) / len(loss) if loss else 0, 'pf': gain / lost if lost else None,
+            'profit': sum(p), 'avg_days': sum(r['days'] for r in rows) / len(rows)}
+
+
+def exit_kind(reason):
+    """매도 사유 앞부분, 숫자는 지움 ('손절 : ...' → '손절', '전날 밤 SOXX +3.53% → 9:02 매도' → '전날 밤 SOXX → 9:02 매도')"""
+    kind = re.sub(r'\s*[+-]\d[\d.,]*%', '', reason.split(' :')[0].split(' (')[0])
+    return kind.strip() or '모름'
+
+
+def history(root=DATA, strategies=None):
+    """거래 내역 탭: 장부별 요약 + 짝지은 거래 (GPT 근거 전문 포함) + 매도 사유별 성적(인사이트 탭)"""
+    g = gpt_index(root)
+    books, all_rows = [], []
+    for b in list_books(strategies or config.STRATEGIES):
+        rows = paired(b['book'], root)
+        for r in rows:
+            r['book'], r['label'] = b['book'], b['label']
+            r['gpt'] = g.get((r['buy_time'][:10].replace('-', ''), r['code']))
+        kinds = {}
+        for r in rows:
+            kinds.setdefault(exit_kind(r['sell_reason']), []).append(r)
+        books.append({'book': b['book'], 'label': b['label'], 'stats': stats(rows),
+                      'exits': [{'kind': k, **stats(v)} for k, v in sorted(kinds.items(), key=lambda x: -len(x[1]))]})
+        all_rows += rows
+    return {'books': books, 'trades': sorted(all_rows, key=lambda r: r['sell_time'], reverse=True)}
+
+
+def watchlist(root=DATA, strategies=None, days=7):
+    """관심 종목 탭: 재진입 감시(급등주 v3), 최근 GPT가 거른 종목, 가장 최근 v3(장 마감 반전) 후보"""
+    watches = []
+    for b in list_books(strategies or config.STRATEGIES):
+        p = root / b['book'] / 'reentry.json'
+        if p.exists():
+            for w in json.loads(p.read_text(encoding='utf-8'))['watches']:
+                watches.append({**w, 'label': b['label']})
+    rejected = []
+    for p in sorted((root / 'gpt').glob('*.jsonl'))[-days:]:
+        for c in gpt_calls(p.stem, root):
+            if c['error'] or not c['enter']:
+                rejected.append({**c, 'day': p.stem})
+    v3days = sorted(p.stem for p in (root / V3 / 'decisions').glob('*.csv'))
+    return {'watches': watches, 'rejected': rejected[::-1],
+            'cand_day': v3days[-1] if v3days else '', 'candidates': candidates(v3days[-1], root) if v3days else []}
+
+
+def reports(root=DATA, strategies=None, doc=DOC):
+    """운영 보고서 탭: 버전 표(docs/strategy_versions.md)에 장부별 진행(매도 건수·시작일), 관찰 일지, 백테스트 목록"""
+    rows = []
+    for line in doc.read_text(encoding='utf-8').splitlines() if doc.exists() else []:
+        cells = [c.replace('**', '').strip() for c in line.strip().strip('|').split('|')]
+        if len(cells) >= 7 and cells[2].startswith('`'):
+            book = cells[2].strip('`')
+            t = trades(book, root)
+            rows.append({'strategy': cells[0], 'version': cells[1], 'book': book, 'account': cells[3],
+                         'change': cells[4], 'start': cells[5], 'judge': cells[6],
+                         'closed': int((t['side'] == 'SELL').sum()), 'first': t['day'].min() if len(t) else ''})
+    journal, summary = ROOT / 'results' / 'journal.md', ROOT / 'docs' / 'backtest_summary.md'
+    return {'versions': rows, 'journal': journal.read_text(encoding='utf-8') if journal.exists() else '',
+            'backtests': [l[3:] for l in summary.read_text(encoding='utf-8').splitlines() if l.startswith('## ')]
+            if summary.exists() else []}
+
+
+TABS = {'/history': history, '/watch': watchlist, '/reports': reports}
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == '/':
             self.send(200, PAGE.read_bytes(), 'text/html; charset=utf-8')
+        elif u.path in TABS:
+            self.send(200, json.dumps(TABS[u.path](), ensure_ascii=False, default=str).encode('utf-8'))
         elif u.path == '/data':
             day = (parse_qs(u.query).get('day') or [None])[0]
             if day and not (day.isdigit() and len(day) == 8):

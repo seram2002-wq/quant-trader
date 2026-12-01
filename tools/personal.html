@@ -5,31 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>내 장부</title>
 <style>
-:root{--bg:#f6f6f4;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e3e3e0;--up:#d6336c;--down:#1c7ed6;--chip:#efefec}
-@media (prefers-color-scheme:dark){:root{--bg:#111113;--card:#1c1c1f;--ink:#f2f2f2;--sub:#9a9aa0;--line:#2c2c30;--up:#ff6b8f;--down:#5aa9ff;--chip:#2a2a2e}}
+:root{--bg:#f6f6f4;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e3e3e0;--up:#d6336c;--down:#1c7ed6;--chip:#efefec;--accent:#1d1d1f}
+@media (prefers-color-scheme:dark){:root{--bg:#111113;--card:#1c1c1f;--ink:#f2f2f2;--sub:#9a9aa0;--line:#2c2c30;--up:#ff6b8f;--down:#5aa9ff;--chip:#2a2a2e;--accent:#f2f2f2}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 h1{font-size:20px;margin:0}
 h2{font-size:15px;margin:28px 0 10px}
+h3{font-size:14px;margin:0}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:16px}
+nav button{font:inherit;background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;color:var(--sub);cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
+nav button:focus-visible,select:focus-visible,.chip:focus-visible{outline:2px solid var(--down);outline-offset:2px}
 select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .sub{color:var(--sub);font-size:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.card h3{font-size:14px;margin:0 0 2px;display:flex;justify-content:space-between;gap:8px}
+.card h3{display:flex;justify-content:space-between;gap:8px;margin-bottom:2px}
 .tag{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--chip);color:var(--sub);white-space:nowrap}
-.tag.mock{background:var(--up);color:#fff}
-.big{font-size:22px;font-weight:600;margin:6px 0 2px}
+.tag.hot{background:var(--up);color:#fff}
+.big{font-size:22px;font-weight:600;margin:4px 0 2px;font-variant-numeric:tabular-nums}
 .up{color:var(--up)}.down{color:var(--down)}
 .desc{font-size:12px;color:var(--sub);margin-top:8px}
 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 table{border-collapse:collapse;width:100%;min-width:640px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--sub);font-weight:500}
-td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr:last-child td{border-bottom:0}
 .empty{padding:16px;color:var(--sub)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:3px 10px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+details{margin-top:8px}
+summary{cursor:pointer;font-size:12px;color:var(--sub)}
+.bar{height:6px;background:var(--chip);border-radius:99px;overflow:hidden;margin-top:4px}
+.bar span{display:block;height:100%;background:var(--accent)}
+.md h2{font-size:15px}.md h3{font-size:14px;margin-top:16px}.md ul{padding-left:18px}.md p{margin:6px 0}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -39,73 +54,225 @@ tr:last-child td{border-bottom:0}
   <select id="day" aria-label="날짜"></select>
   <span class="sub">평가액은 매입가 기준 · 실시간 잔고는 슬랙 잔고판</span>
 </header>
+<nav role="tablist">
+  <button role="tab" data-tab="dash" aria-selected="true">대시보드</button>
+  <button role="tab" data-tab="ai">AI 판단</button>
+  <button role="tab" data-tab="hist">거래 내역</button>
+  <button role="tab" data-tab="watch">관심 종목</button>
+  <button role="tab" data-tab="insight">인사이트</button>
+  <button role="tab" data-tab="ops">운영 보고서</button>
+</nav>
 
-<div class="grid" id="books"></div>
+<section id="tab-dash" role="tabpanel">
+  <div class="kpis" id="kpis"></div>
+  <h2>장부</h2>
+  <div class="grid" id="books"></div>
+  <h2>보유 종목</h2>
+  <div class="wrap" id="holdings"></div>
+  <h2>이날 매매와 이유</h2>
+  <div class="wrap" id="trades"></div>
+</section>
 
-<h2>이날 매매와 이유</h2>
-<div class="wrap" id="trades"></div>
+<section id="tab-ai" role="tabpanel" hidden>
+  <div class="kpis" id="ai-kpis"></div>
+  <h2>GPT 매수 판단 (급등주 v2·v3)</h2>
+  <div id="gpt"></div>
+</section>
 
-<h2>GPT 판단 (급등주 v2·v3)</h2>
-<div id="gpt"></div>
+<section id="tab-hist" role="tabpanel" hidden>
+  <div class="chips" id="hist-books"></div>
+  <div class="kpis" id="hist-kpis"></div>
+  <h2>매매 완료 <span class="sub" id="hist-count"></span></h2>
+  <div class="wrap" id="hist"></div>
+</section>
 
-<h2>v3 후보와 빠진 이유</h2>
-<div class="wrap" id="cands"></div>
+<section id="tab-watch" role="tabpanel" hidden>
+  <h2>재진입 감시 (급등주 v3)</h2>
+  <div class="wrap" id="watches"></div>
+  <h2>GPT가 거른 종목 <span class="sub">최근 7일</span></h2>
+  <div id="rejected"></div>
+  <h2>장 마감 반전 v3 후보 <span class="sub" id="cand-day"></span></h2>
+  <div class="wrap" id="cands"></div>
+</section>
+
+<section id="tab-insight" role="tabpanel" hidden>
+  <h2>장부 비교</h2>
+  <div class="wrap" id="compare"></div>
+  <h2>매도 사유별 성적</h2>
+  <div class="grid" id="exits"></div>
+  <h2>관찰 일지 <span class="sub">results/journal.md</span></h2>
+  <div class="card md" id="journal"></div>
+</section>
+
+<section id="tab-ops" role="tabpanel" hidden>
+  <h2>전략 버전과 판정 <span class="sub">docs/strategy_versions.md · 판정은 4주 이상 + 매도 30건 이상</span></h2>
+  <div class="wrap" id="versions"></div>
+  <h2>백테스트 기록 <span class="sub">docs/backtest_summary.md</span></h2>
+  <div class="card" id="backtests"></div>
+</section>
 </main>
 <script>
 const won = x => Math.round(x).toLocaleString('ko-KR');
-const pct = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(2) + '%';
+const pct = x => x == null ? '' : (x >= 0 ? '+' : '') + (x * 100).toFixed(2) + '%';
 const cls = x => x > 0 ? 'up' : x < 0 ? 'down' : '';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dd = d => d ? `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}` : '';
+const $ = id => document.getElementById(id);
+const kpi = (label, value, note = '', c = '') => `<div class="card"><div class="sub">${label}</div><div class="big ${c}">${value}</div><div class="sub">${note}</div></div>`;
+const table = (head, rows, empty) => rows.length ? `<table><tr>${head.map(h => `<th class="${h.endsWith('#') ? 'n' : ''}">${h.replace(/#$/, '')}</th>`).join('')}</tr>${rows.join('')}</table>` : `<div class="empty">${empty}</div>`;
+const getJSON = async url => (await fetch(url)).json();
+const loaded = {};
 
-async function load(day) {
-  const r = await fetch('/data' + (day ? '?day=' + day : ''));
-  const d = await r.json();
-  const sel = document.getElementById('day');
-  sel.innerHTML = d.days.map(x => `<option value="${x}" ${x === d.day ? 'selected' : ''}>${dd(x)}</option>`).join('');
+function md(text) {          // 관찰 일지용 아주 작은 마크다운 (제목·목록·굵게·문단)
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
+  let html = '', list = false;
+  for (const line of text.split('\n')) {
+    const m = line.match(/^(#{1,4})\s+(.*)/), li = line.match(/^\s*[-*]\s+(.*)/);
+    if (!li && list) { html += '</ul>'; list = false; }
+    if (m) html += `<h${Math.min(m[1].length + 1, 4)}>${inline(m[2])}</h${Math.min(m[1].length + 1, 4)}>`;
+    else if (li) { if (!list) { html += '<ul>'; list = true; } html += `<li>${inline(li[1])}</li>`; }
+    else if (line.trim()) html += `<p>${inline(line)}</p>`;
+  }
+  return html + (list ? '</ul>' : '');
+}
 
-  document.getElementById('books').innerHTML = d.books.map(b => `
+// ---------------------------------------------------------------- 대시보드 · AI 판단 (날짜별)
+async function loadDay(day) {
+  const d = await getJSON('/data' + (day ? '?day=' + day : ''));
+  $('day').innerHTML = d.days.map(x => `<option value="${x}" ${x === d.day ? 'selected' : ''}>${dd(x)}</option>`).join('');
+  const cap = d.books.reduce((s, b) => s + b.capital, 0), eq = d.books.reduce((s, b) => s + b.equity, 0);
+  const real = d.books.reduce((s, b) => s + b.realized, 0), dayp = d.books.reduce((s, b) => s + b.day_realized, 0);
+  const held = d.books.flatMap(b => b.positions.map(p => ({...p, label: b.label})));
+  $('kpis').innerHTML = kpi('전체 평가 (장부 합)', pct(eq / cap - 1), `${won(eq)}원 / 자금 ${won(cap)}원`, cls(eq - cap))
+    + kpi('실현 손익 합', won(real) + '원', `매도 ${d.books.reduce((s, b) => s + b.closed, 0)}건`, cls(real))
+    + kpi('이날 실현', won(dayp) + '원', dd(d.day), cls(dayp))
+    + kpi('보유 종목', held.length + '개', `${d.books.filter(b => b.positions.length).length}개 장부`);
+
+  $('books').innerHTML = d.books.map(b => `
     <div class="card">
-      <h3><span>${esc(b.label)}</span><span class="tag ${b.account === 'mock' ? 'mock' : ''}">${b.account === 'mock' ? '모의계좌' : '가상'}</span></h3>
+      <h3><span>${esc(b.label)}</span><span class="tag ${b.account === 'mock' ? 'hot' : ''}">${b.account === 'mock' ? '모의계좌' : '가상'}</span></h3>
       <div class="big ${cls(b.ret)}">${pct(b.ret)}</div>
       <div class="sub">평가 ${won(b.equity)}원 · 실현 <span class="${cls(b.realized)}">${won(b.realized)}</span>원</div>
       <div class="sub">매도 ${b.closed}건 · 승 ${b.wins}건${b.closed ? ` (${Math.round(b.wins / b.closed * 100)}%)` : ''} · 이날 <span class="${cls(b.day_realized)}">${won(b.day_realized)}</span>원</div>
-      ${b.positions.length ? `<div class="sub">보유: ${b.positions.map(p => `${esc(p.name)} ${p.qty}주`).join(', ')}</div>` : ''}
       ${b.desc ? `<div class="desc">${esc(b.desc)}</div>` : ''}
     </div>`).join('');
 
-  const rows = d.books.flatMap(b => b.trades.map(t => ({...t, label: b.label})))
-    .sort((a, b) => a.hhmm.localeCompare(b.hhmm));
-  document.getElementById('trades').innerHTML = rows.length ? `<table>
-    <tr><th>시각</th><th>장부</th><th>구분</th><th>종목</th><th class="n">수량</th><th class="n">가격</th><th class="n">손익</th><th>이유</th></tr>
-    ${rows.map(t => `<tr><td>${t.hhmm.slice(0,2)}:${t.hhmm.slice(2)}</td><td>${esc(t.label)}</td>
+  $('holdings').innerHTML = table(['장부', '종목', '수량#', '매입가#', '매입 금액#', '산 시각'],
+    held.map(p => `<tr><td>${esc(p.label)}</td><td>${esc(p.name)} <span class="sub">${esc(p.code)}</span></td>
+      <td class="n">${p.qty}</td><td class="n">${won(p.avg_price)}</td><td class="n">${won(p.qty * p.avg_price)}</td><td>${esc(p.since.slice(0, 16))}</td></tr>`),
+    '보유 종목 없음');
+
+  const rows = d.books.flatMap(b => b.trades.map(t => ({...t, label: b.label}))).sort((a, b) => a.hhmm.localeCompare(b.hhmm));
+  $('trades').innerHTML = table(['시각', '장부', '구분', '종목', '수량#', '가격#', '손익#', '이유'],
+    rows.map(t => `<tr><td>${t.hhmm.slice(0,2)}:${t.hhmm.slice(2)}</td><td>${esc(t.label)}</td>
       <td>${t.side === 'BUY' ? '매수' : '매도'}</td><td>${esc(t.name)} <span class="sub">${t.code}</span></td>
       <td class="n">${t.qty}</td><td class="n">${won(t.price)}</td>
-      <td class="n ${cls(t.profit)}">${t.profit == null ? '' : won(t.profit)}</td><td>${esc(t.reason)}</td></tr>`).join('')}
-  </table>` : '<div class="empty">이날 매매 없음</div>';
+      <td class="n ${cls(t.profit)}">${t.profit == null ? '' : won(t.profit)}</td><td>${esc(t.reason)}</td></tr>`),
+    '이날 매매 없음');
 
-  document.getElementById('gpt').innerHTML = d.gpt.length ? `<div class="grid">${d.gpt.map(g => `
-    <div class="card">
-      <h3><span>${esc(g.name)} <span class="sub">${esc(g.code)}</span></span>
-        <span class="tag ${g.enter ? 'mock' : ''}">${g.error ? '실패' : `${g.enter ? '진입' : '미진입'} ${g.score ?? ''}점`}</span></h3>
-      <div class="sub">${esc(g.time)} · 국면 ${esc(g.regime)}</div>
-      ${g.error ? `<div class="desc">${esc(g.error)}</div>` : `
-      <div class="desc" style="color:var(--ink)">${esc(g.rationale)}</div>
-      <div class="desc"><b>위험</b> ${esc(g.risks)}</div>
-      <div class="desc"><b>가격</b> ${esc(g.valuation)}</div>
-      <div class="desc"><b>업종</b> ${esc(g.sector_view)}</div>`}
-    </div>`).join('')}</div>` : '<div class="wrap"><div class="empty">이날 GPT 판단 없음</div></div>';
+  const ok = d.gpt.filter(g => !g.error && g.enter), no = d.gpt.filter(g => !g.error && !g.enter), err = d.gpt.filter(g => g.error);
+  $('ai-kpis').innerHTML = kpi('GPT 판단', d.gpt.length + '건', dd(d.day)) + kpi('진입', ok.length + '건', '최소 점수도 넘어야 매수')
+    + kpi('미진입', no.length + '건') + kpi('실패', err.length + '건', '상한·시간 초과 포함');
+  $('gpt').innerHTML = d.gpt.length ? `<div class="grid">${d.gpt.map(gptCard).join('')}</div>` : '<div class="wrap"><div class="empty">이날 GPT 판단 없음</div></div>';
+}
 
-  document.getElementById('cands').innerHTML = d.candidates.length ? `<table>
-    <tr><th>시각</th><th>종목</th><th>업종</th><th class="n">시가 대비</th><th class="n">업종 대비</th><th>판단</th><th>이유</th></tr>
-    ${d.candidates.map(c => `<tr><td>${esc(c.hhmm)}</td><td>${esc(c.name)} <span class="sub">${c.code}</span></td>
+const gptCard = g => `
+  <div class="card">
+    <h3><span>${esc(g.name)} <span class="sub">${esc(g.code)}</span></span>
+      <span class="tag ${g.enter ? 'hot' : ''}">${g.error ? '실패' : `${g.enter ? '진입' : '미진입'} ${g.score ?? ''}점`}</span></h3>
+    <div class="sub">${g.day ? dd(g.day) + ' ' : ''}${esc(g.time)} · 국면 ${esc(g.regime)}</div>
+    ${g.error ? `<div class="desc">${esc(g.error)}</div>` : `
+    <div class="desc" style="color:var(--ink)">${esc(g.rationale)}</div>
+    <div class="desc"><b>위험</b> ${esc(g.risks)}</div>
+    <div class="desc"><b>가격</b> ${esc(g.valuation)}</div>
+    <div class="desc"><b>업종</b> ${esc(g.sector_view)}</div>`}
+  </div>`;
+
+// ---------------------------------------------------------------- 거래 내역 · 인사이트
+let hist = null, histBook = '';
+function renderHist() {
+  const rows = hist.trades.filter(r => !histBook || r.book === histBook);
+  const b = histBook ? hist.books.find(x => x.book === histBook).stats : summarize(rows);
+  $('hist-books').innerHTML = [['', '전체'], ...hist.books.filter(x => x.stats.n).map(x => [x.book, x.label])]
+    .map(([k, l]) => `<button class="chip" data-book="${k}" aria-pressed="${k === histBook}">${esc(l)}</button>`).join('');
+  $('hist-kpis').innerHTML = b.n ? kpi('매매 완료', b.n + '건') + kpi('승률', Math.round(b.win_rate * 100) + '%')
+    + kpi('평균 이익', pct(b.avg_win), '', 'up') + kpi('평균 손실', pct(b.avg_loss), '', 'down')
+    + kpi('이익 ÷ 손실', b.pf == null ? '-' : b.pf.toFixed(2), '1 이상이면 번 것') + kpi('평균 보유', b.avg_days.toFixed(1) + '일')
+    + kpi('손익 합', won(b.profit) + '원', '', cls(b.profit)) : '';
+  $('hist-count').textContent = rows.length + '건';
+  $('hist').innerHTML = table(['매도일', '장부', '종목', '보유#', '수익률#', '손익#', '산 이유 · 판 이유'],
+    rows.map(r => `<tr><td>${esc(r.sell_time.slice(0, 10))}</td><td>${esc(r.label)}</td>
+      <td>${esc(r.name)} <span class="sub">${r.code}</span><div class="sub">${won(r.buy_price)} → ${won(r.sell_price)}</div></td>
+      <td class="n">${r.days ? r.days + '일' : '당일'}</td><td class="n ${cls(r.ret)}">${pct(r.ret)}</td><td class="n ${cls(r.profit)}">${won(r.profit)}</td>
+      <td><div>${esc(r.buy_reason)}</div><div class="sub">→ ${esc(r.sell_reason)}</div>
+        ${r.gpt ? `<details><summary>GPT 근거 ${r.gpt.score}점</summary><div class="desc" style="color:var(--ink)">${esc(r.gpt.rationale)}</div>
+          <div class="desc"><b>위험</b> ${esc(r.gpt.risks)}</div><div class="desc"><b>가격</b> ${esc(r.gpt.valuation)}</div>
+          <div class="desc"><b>업종</b> ${esc(r.gpt.sector_view)}</div></details>` : ''}</td></tr>`),
+    '매매 완료 없음');
+}
+function summarize(rows) {
+  if (!rows.length) return {n: 0};
+  const win = rows.filter(r => r.profit > 0), loss = rows.filter(r => r.profit <= 0), avg = a => a.reduce((s, r) => s + r.ret, 0) / (a.length || 1);
+  const gain = win.reduce((s, r) => s + r.profit, 0), lost = -loss.reduce((s, r) => s + r.profit, 0);
+  return {n: rows.length, win_rate: win.length / rows.length, avg_win: avg(win), avg_loss: avg(loss), pf: lost ? gain / lost : null,
+          profit: rows.reduce((s, r) => s + r.profit, 0), avg_days: rows.reduce((s, r) => s + r.days, 0) / rows.length};
+}
+async function loadHist() {
+  hist = await getJSON('/history');
+  renderHist();
+  const st = hist.books;
+  $('compare').innerHTML = table(['장부', '매매#', '승률#', '평균 이익#', '평균 손실#', '이익 ÷ 손실#', '평균 보유#', '손익 합#'],
+    st.map(b => { const s = b.stats; return `<tr><td>${esc(b.label)}</td><td class="n">${s.n}</td>${s.n ? `
+      <td class="n">${Math.round(s.win_rate * 100)}%</td><td class="n up">${pct(s.avg_win)}</td><td class="n down">${pct(s.avg_loss)}</td>
+      <td class="n">${s.pf == null ? '-' : s.pf.toFixed(2)}</td><td class="n">${s.avg_days.toFixed(1)}일</td><td class="n ${cls(s.profit)}">${won(s.profit)}</td>` : '<td colspan="6" class="sub">아직 매매 완료 없음</td>'}</tr>`; }), '');
+  $('exits').innerHTML = st.filter(b => b.exits.length).map(b => `<div class="card"><h3>${esc(b.label)}</h3>
+    ${b.exits.map(e => `<div class="sub" style="display:flex;justify-content:space-between;gap:8px;margin-top:6px">
+      <span>${esc(e.kind)} · ${e.n}건 · 승 ${Math.round(e.win_rate * 100)}%</span><span class="${cls(e.profit)}">${won(e.profit)}원</span></div>`).join('')}</div>`).join('')
+    || '<div class="wrap"><div class="empty">매매 완료 없음</div></div>';
+}
+
+// ---------------------------------------------------------------- 관심 종목
+async function loadWatch() {
+  const w = await getJSON('/watch');
+  $('watches').innerHTML = table(['종목', '기준 가격#', '감시 시작', '시도', '상태'],
+    w.watches.map(x => `<tr><td>${esc(x.name)} <span class="sub">${esc(x.code)}</span></td><td class="n">${won(x.L)}</td>
+      <td>${dd(x.start)}</td><td>${x.attempts.length} / 3${x.attempts.map(a => `<div class="sub">${dd(a.date)} ${esc(a.signal)}${a.exit ? ` → ${dd(a.exit)}${a.stopped ? ' 손절' : ''}` : ' (보유 중)'}</div>`).join('')}</td>
+      <td>${x.ended ? `<span class="sub">끝 (${esc(x.ended)})</span>` : '감시 중'}</td></tr>`),
+    '감시 중인 종목 없음 (급등주 v3에서 손절이 나오면 등록됨)');
+  $('rejected').innerHTML = w.rejected.length ? `<div class="grid">${w.rejected.map(gptCard).join('')}</div>` : '<div class="wrap"><div class="empty">없음</div></div>';
+  $('cand-day').textContent = dd(w.cand_day);
+  $('cands').innerHTML = table(['시각', '종목', '업종', '시가 대비#', '업종 대비#', '판단', '이유'],
+    w.candidates.map(c => `<tr><td>${esc(c.hhmm)}</td><td>${esc(c.name)} <span class="sub">${c.code}</span></td>
       <td>${esc(c.sector)}</td><td class="n ${cls(c.r_open)}">${pct(c.r_open)}</td>
       <td class="n ${cls(c.spread)}">${c.spread == null ? '' : pct(c.spread)}</td>
-      <td>${c.passed ? '통과' : '<span class="down">제외</span>'}</td><td>${esc(c.why)}</td></tr>`).join('')}
-  </table>` : '<div class="empty">이날 v3 후보 기록 없음</div>';
+      <td>${c.passed ? '통과' : '<span class="down">제외</span>'}</td><td>${esc(c.why)}</td></tr>`), '후보 기록 없음');
 }
-document.getElementById('day').addEventListener('change', e => load(e.target.value));
-load();
+
+// ---------------------------------------------------------------- 인사이트(일지) · 운영 보고서
+async function loadReports() {
+  const r = await getJSON('/reports');
+  $('journal').innerHTML = r.journal ? md(r.journal) : '<div class="empty">일지 없음</div>';
+  $('versions').innerHTML = table(['전략', '장부', '바꾼 것', '시작', '매도 건수', '판정 가능'],
+    r.versions.map(v => `<tr><td>${esc(v.strategy)} ${esc(v.version)}<div class="sub">${esc(v.account)}</div></td>
+      <td><code>${esc(v.book)}</code></td><td>${esc(v.change)}</td><td>${esc(v.start)}</td>
+      <td style="min-width:110px">${v.closed} / 30<div class="bar"><span style="width:${Math.min(100, v.closed / 30 * 100)}%"></span></div></td>
+      <td>${esc(v.judge)}</td></tr>`), '버전 표 없음');
+  $('backtests').innerHTML = r.backtests.map(t => `<div class="sub" style="padding:3px 0">${esc(t)}</div>`).join('');
+}
+
+// ---------------------------------------------------------------- 탭
+const loaders = {hist: loadHist, insight: async () => { await loadHist(); await loadReports(); }, watch: loadWatch, ops: loadReports};
+async function show(tab) {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  document.querySelectorAll('section[role=tabpanel]').forEach(s => s.hidden = s.id !== 'tab-' + tab);
+  $('day').hidden = !(tab === 'dash' || tab === 'ai');
+  try { history.replaceState(null, '', '?tab=' + tab); } catch (e) {}
+  if (loaders[tab] && !loaded[tab]) { loaded[tab] = true; await loaders[tab](); }
+}
+document.querySelector('nav').addEventListener('click', e => e.target.dataset.tab && show(e.target.dataset.tab));
+$('hist-books').addEventListener('click', e => { if (e.target.dataset.book !== undefined) { histBook = e.target.dataset.book; renderHist(); } });
+$('day').addEventListener('change', e => loadDay(e.target.value));
+loadDay().then(() => show(new URLSearchParams(location.search).get('tab') || 'dash'));
 </script>
 </body>
 </html>

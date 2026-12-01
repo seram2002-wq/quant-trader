@@ -54,6 +54,30 @@ class Personal(unittest.TestCase):
         self.assertEqual([c['code'] for c in d['candidates']], ['030200', '033780'])   # KT는 마지막 판단 하나
         self.assertEqual(d['candidates'][0]['hhmm'], '14:34')
 
+    def test_history_pairs_trades_with_stats_and_gpt(self):
+        gdir = self.tmp / 'gpt'
+        gdir.mkdir()
+        (gdir / '20261127.jsonl').write_text(json.dumps(
+            {'time': '2026-11-27 15:01:00', 'tag': 'surge', 'extra': {'code': '005930', 'name': '삼성전자'},
+             'answer': {'enter': True, 'score': 8, 'rationale': '근거'}, 'error': None}) + '\n', encoding='utf-8')
+        h = personal.history(root=self.tmp, strategies=self.specs)
+        self.assertEqual([r['code'] for r in h['trades']], ['005930', '000660'])     # 최근 매도 먼저
+        r = h['trades'][0]
+        self.assertAlmostEqual(r['ret'], -500 / 5000)
+        self.assertEqual((r['days'], r['gpt']['score']), (0, 8))
+        s = h['books'][0]['stats']
+        self.assertEqual((s['n'], s['win_rate'], s['pf'], s['profit']), (2, 0.5, 200 / 500, -300))
+        self.assertEqual(h['books'][0]['exits'][0]['kind'], '15:15 일괄 매도')
+        self.assertEqual(personal.exit_kind('전날 밤 SOXX +3.53% → 9:02 매도'), '전날 밤 SOXX → 9:02 매도')
+        self.assertEqual(personal.exit_kind('손절 : 매입가 대비 -7.1%'), '손절')
+
+    def test_reports_reads_version_table(self):
+        doc = self.tmp / 'v.md'
+        doc.write_text('| 전략 | 버전 | 장부 | 계좌 | 바꾼 것 | 시작 | 판정 |\n|---|---|---|---|---|---|---|\n'
+                       '| 장 마감 반전 | v1 | `paper_close_reversal` | 가상 | 기본 | 11-18 | 기준 |\n', encoding='utf-8')
+        v = personal.reports(root=self.tmp, strategies=self.specs, doc=doc)['versions'][0]
+        self.assertEqual((v['book'], v['closed'], v['first'], v['judge']), ('paper_close_reversal', 2, '20261126', '기준'))
+
     def test_other_day_has_no_candidates(self):
         d = personal.data('20261126', root=self.tmp, strategies=self.specs, doc=self.doc)
         self.assertEqual(d['books'][0]['day_realized'], 200)
