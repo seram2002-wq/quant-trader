@@ -45,6 +45,11 @@ summary{cursor:pointer;font-size:12px;color:var(--sub)}
 .bar span{display:block;height:100%;background:var(--accent)}
 .md h2{font-size:15px}.md h3{font-size:14px;margin-top:16px}.md ul{padding-left:18px}.md p{margin:6px 0}
 [hidden]{display:none!important}
+dialog{width:min(980px,94vw);max-height:90vh;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+tr.trow{cursor:pointer}
+tr.trow:hover td{background:var(--chip)}
+tr.trow:focus-visible{outline:2px solid var(--down);outline-offset:-2px}
 :root{--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--grid:#ececea}
 @media (prefers-color-scheme:dark){:root{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--grid:#2a2a2e}}
 .chart{position:relative}
@@ -92,9 +97,9 @@ summary{cursor:pointer;font-size:12px;color:var(--sub)}
 <section id="tab-hist" role="tabpanel" hidden>
   <div class="chips" id="hist-books"></div>
   <div class="kpis" id="hist-kpis"></div>
-  <h2>거래별 수익률 <span class="sub">왼쪽이 오래된 거래 · 막대에 마우스를 올리면 종목</span></h2>
+  <h2>거래별 수익률 <span class="sub">왼쪽이 오래된 거래 · 막대를 누르면 그 거래 차트</span></h2>
   <div class="card chart" id="hist-chart"></div>
-  <h2>매매 완료 <span class="sub" id="hist-count"></span></h2>
+  <h2>매매 완료 <span class="sub" id="hist-count"></span> <span class="sub">· 줄을 누르면 가격 차트</span></h2>
   <div class="wrap" id="hist"></div>
 </section>
 
@@ -125,6 +130,15 @@ summary{cursor:pointer;font-size:12px;color:var(--sub)}
   <div class="card" id="backtests"></div>
 </section>
 </main>
+<dialog id="trade-dlg" aria-labelledby="dlg-title">
+  <div style="display:flex;justify-content:space-between;align-items:start;gap:12px">
+    <h3 id="dlg-title"></h3>
+    <button id="dlg-close" class="chip" aria-label="닫기">닫기</button>
+  </div>
+  <div class="sub" id="dlg-meta" style="margin:4px 0 12px"></div>
+  <div class="chart" id="dlg-chart"></div>
+  <div id="dlg-body" style="margin-top:12px"></div>
+</dialog>
 <script>
 const won = x => Math.round(x).toLocaleString('ko-KR');
 const pct = x => x == null ? '' : (x >= 0 ? '+' : '') + (x * 100).toFixed(2) + '%';
@@ -241,6 +255,7 @@ function barChart(box, items, fmt) {               // 거래별 수익률: 오�
     const hit = svgEl('rect', {x: f.x0 + i * bw, y: 0, width: bw, height: f.H - f.mb, fill: 'transparent'}, f.svg);
     hit.addEventListener('mousemove', ev => { const r = f.svg.getBoundingClientRect(); tipAt(box, d.tip, ev.clientX - r.left, ev.clientY - r.top); bar.style.opacity = .7; });
     hit.addEventListener('mouseleave', () => { box.querySelector('.tip').hidden = true; bar.style.opacity = 1; });
+    if (d.open) { hit.style.cursor = 'pointer'; hit.addEventListener('click', d.open); }
   });
 }
 
@@ -251,7 +266,7 @@ function priceChart(box, bars, t) {            // 거래 하나: 그 기간 분�
   const marks = [{i: at(day(t.buy_time), hm(t.buy_time)), p: t.buy_price, up: true, label: '산 곳'},
                  {i: at(day(t.sell_time), hm(t.sell_time)), p: t.sell_price, up: false, label: '판 곳'}].filter(m => m.i >= 0);
   const vals = bars.flatMap(b => [b.low, b.high]).concat(marks.map(m => m.p));
-  const f = frame(box, Math.min(...vals), Math.max(...vals), 200, 64, 12, v => won(v), false);
+  const f = frame(box, Math.min(...vals), Math.max(...vals), 340, 64, 12, v => won(v), false);
   const x = i => f.x0 + i / Math.max(1, bars.length - 1) * (f.x1 - f.x0);
   bars.forEach((b, i) => { if (i && b.day !== bars[i - 1].day) svgEl('line', {x1: x(i), x2: x(i), y1: 8, y2: f.H - f.mb, stroke: 'var(--grid)', 'stroke-dasharray': '3 3'}, f.svg); });
   [...new Set(bars.map(b => b.day))].forEach(d => { const i = bars.findIndex(b => b.day === d);
@@ -363,16 +378,26 @@ const gptCard = g => `
 
 // ---------------------------------------------------------------- 거래 내역 · 인사이트
 let hist = null, histBook = '', histRows = [];
-document.addEventListener('toggle', async e => {      // 가격 차트는 펼칠 때 그 거래 기간 분봉만 받아서 그림
-  const d = e.target;
-  if (!d.classList?.contains('pc') || !d.open || d.dataset.done) return;
-  d.dataset.done = 1;
-  const t = histRows[+d.dataset.i], box = d.querySelector('.chart');
+async function openTrade(i) {                // 거래 하나를 큰 창으로: 가격 차트(산 곳 ▲·판 곳 ▼) + 이유 + GPT 근거
+  const t = histRows[i], dlg = $('trade-dlg'), box = $('dlg-chart');
+  $('dlg-title').innerHTML = `${esc(t.name)} <span class="sub">${esc(t.code)} · ${esc(t.label)}</span>`;
+  $('dlg-meta').innerHTML = `${esc(t.buy_time.slice(0, 16))} → ${esc(t.sell_time.slice(0, 16))} (${t.days ? t.days + '일' : '당일'}) · `
+    + `${won(t.buy_price)} → ${won(t.sell_price)}원 · ${t.qty}주 · <b class="${cls(t.ret)}">${pct(t.ret)}</b> <span class="${cls(t.profit)}">${won(t.profit)}원</span>`;
+  $('dlg-body').innerHTML = `<div class="desc" style="color:var(--ink)"><b>산 이유</b> ${esc(t.buy_reason)}</div>
+    <div class="desc" style="color:var(--ink)"><b>판 이유</b> ${esc(t.sell_reason)}</div>
+    ${t.gpt ? `<h3 style="margin-top:14px">GPT 근거 ${t.gpt.score}점</h3><div class="desc" style="color:var(--ink)">${esc(t.gpt.rationale)}</div>
+      <div class="desc"><b>위험</b> ${esc(t.gpt.risks)}</div><div class="desc"><b>가격</b> ${esc(t.gpt.valuation)}</div>
+      <div class="desc"><b>업종</b> ${esc(t.gpt.sector_view)}</div>` : ''}`;
+  box.innerHTML = '<div class="empty">분봉 불러오는 중</div>';
+  box._render = null;
+  dlg.showModal();
   const q = await getJSON(`/bars?code=${t.code}&from=${t.buy_time.slice(0, 10).replace(/-/g, '')}&to=${t.sell_time.slice(0, 10).replace(/-/g, '')}`);
+  if (histRows[i] !== t || !dlg.open) return;
   if (!q.bars.length) { box.innerHTML = '<div class="empty">저장된 분봉 없음 (분봉은 장 마감 뒤 저장)</div>'; return; }
-  plot(box, () => priceChart(box, q.bars, t));
-  if (q.missing.length) box.insertAdjacentHTML('afterend', `<div class="sub">분봉 없는 날: ${q.missing.map(dd).join(', ')}</div>`);
-}, true);
+  box._w = 0;
+  plot(box, () => { priceChart(box, q.bars, t);
+    if (q.missing.length) box.insertAdjacentHTML('beforeend', `<div class="sub">분봉 없는 날: ${q.missing.map(dd).join(', ')}</div>`); });
+}
 function renderHist() {
   const rows = hist.trades.filter(r => !histBook || r.book === histBook);
   const b = histBook ? hist.books.find(x => x.book === histBook).stats : summarize(rows);
@@ -384,18 +409,15 @@ function renderHist() {
     + kpi('손익 합', won(b.profit) + '원', '', cls(b.profit)) : '';
   $('hist-count').textContent = rows.length + '건';
   histRows = rows;
-  const bars = rows.slice().reverse().map(r => ({v: r.ret,
-    tip: `<b>${esc(r.name)}</b> <span class="sub">${esc(r.label)}</span><div>${esc(r.buy_time.slice(5, 10))} → ${esc(r.sell_time.slice(5, 10))} · <b class="${cls(r.ret)}">${pct(r.ret)}</b> (${won(r.profit)}원)</div>`}));
+  const bars = rows.map((r, i) => ({v: r.ret, open: () => openTrade(i),
+    tip: `<b>${esc(r.name)}</b> <span class="sub">${esc(r.label)}</span><div>${esc(r.buy_time.slice(5, 10))} → ${esc(r.sell_time.slice(5, 10))} · <b class="${cls(r.ret)}">${pct(r.ret)}</b> (${won(r.profit)}원)</div>`})).reverse();
   plot($('hist-chart'), () => barChart($('hist-chart'), bars, pct));
   $('hist').innerHTML = table(['매도일', '장부', '종목', '보유#', '수익률#', '손익#', '산 이유 · 판 이유'],
-    rows.map((r, i) => `<tr><td>${esc(r.sell_time.slice(0, 10))}</td><td>${esc(r.label)}</td>
+    rows.map((r, i) => `<tr class="trow" data-i="${i}" tabindex="0" title="눌러서 가격 차트 보기"><td>${esc(r.sell_time.slice(0, 10))}</td><td>${esc(r.label)}</td>
       <td>${esc(r.name)} <span class="sub">${r.code}</span><div class="sub">${won(r.buy_price)} → ${won(r.sell_price)}</div></td>
       <td class="n">${r.days ? r.days + '일' : '당일'}</td><td class="n ${cls(r.ret)}">${pct(r.ret)}</td><td class="n ${cls(r.profit)}">${won(r.profit)}</td>
       <td><div>${esc(r.buy_reason)}</div><div class="sub">→ ${esc(r.sell_reason)}</div>
-        <details class="pc" data-i="${i}"><summary>가격 차트</summary><div class="chart"></div></details>
-        ${r.gpt ? `<details><summary>GPT 근거 ${r.gpt.score}점</summary><div class="desc" style="color:var(--ink)">${esc(r.gpt.rationale)}</div>
-          <div class="desc"><b>위험</b> ${esc(r.gpt.risks)}</div><div class="desc"><b>가격</b> ${esc(r.gpt.valuation)}</div>
-          <div class="desc"><b>업종</b> ${esc(r.gpt.sector_view)}</div></details>` : ''}</td></tr>`),
+        ${r.gpt ? `<div class="sub">GPT ${r.gpt.score}점</div>` : ''}</td></tr>`),
     '매매 완료 없음');
 }
 function summarize(rows) {
@@ -459,6 +481,10 @@ async function show(tab) {
   if (loaders[tab] && !loaded[tab]) { loaded[tab] = true; await loaders[tab](); }
 }
 document.querySelector('nav').addEventListener('click', e => e.target.dataset.tab && show(e.target.dataset.tab));
+$('hist').addEventListener('click', e => { const tr = e.target.closest('tr.trow'); if (tr) openTrade(+tr.dataset.i); });
+$('hist').addEventListener('keydown', e => { const tr = e.target.closest('tr.trow'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTrade(+tr.dataset.i); } });
+$('dlg-close').addEventListener('click', () => $('trade-dlg').close());
+$('trade-dlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });   // 바깥 누르면 닫힘
 $('hist-books').addEventListener('click', e => { if (e.target.dataset.book !== undefined) { histBook = e.target.dataset.book; renderHist(); } });
 $('day').addEventListener('change', e => loadDay(e.target.value));
 loadDay().then(() => show(new URLSearchParams(location.search).get('tab') || 'dash'));
