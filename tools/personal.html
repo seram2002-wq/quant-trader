@@ -45,6 +45,14 @@ summary{cursor:pointer;font-size:12px;color:var(--sub)}
 .bar span{display:block;height:100%;background:var(--accent)}
 .md h2{font-size:15px}.md h3{font-size:14px;margin-top:16px}.md ul{padding-left:18px}.md p{margin:6px 0}
 [hidden]{display:none!important}
+:root{--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--grid:#ececea}
+@media (prefers-color-scheme:dark){:root{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--grid:#2a2a2e}}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font-size:11px;fill:var(--sub)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap;z-index:2}
 </style>
 </head>
 <body>
@@ -65,6 +73,8 @@ summary{cursor:pointer;font-size:12px;color:var(--sub)}
 
 <section id="tab-dash" role="tabpanel">
   <div class="kpis" id="kpis"></div>
+  <h2>누적 실현 손익 <span class="sub">자금 대비, 매도한 날 기준</span></h2>
+  <div class="grid" id="curves" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))"></div>
   <h2>장부</h2>
   <div class="grid" id="books"></div>
   <h2>보유 종목</h2>
@@ -82,6 +92,8 @@ summary{cursor:pointer;font-size:12px;color:var(--sub)}
 <section id="tab-hist" role="tabpanel" hidden>
   <div class="chips" id="hist-books"></div>
   <div class="kpis" id="hist-kpis"></div>
+  <h2>거래별 수익률 <span class="sub">왼쪽이 오래된 거래 · 막대에 마우스를 올리면 종목</span></h2>
+  <div class="card chart" id="hist-chart"></div>
   <h2>매매 완료 <span class="sub" id="hist-count"></span></h2>
   <div class="wrap" id="hist"></div>
 </section>
@@ -96,6 +108,8 @@ summary{cursor:pointer;font-size:12px;color:var(--sub)}
 </section>
 
 <section id="tab-insight" role="tabpanel" hidden>
+  <h2>장부별 손익 합</h2>
+  <div class="card chart" id="pnl-chart"></div>
   <h2>장부 비교</h2>
   <div class="wrap" id="compare"></div>
   <h2>매도 사유별 성적</h2>
@@ -122,6 +136,8 @@ const kpi = (label, value, note = '', c = '') => `<div class="card"><div class="
 const table = (head, rows, empty) => rows.length ? `<table><tr>${head.map(h => `<th class="${h.endsWith('#') ? 'n' : ''}">${h.replace(/#$/, '')}</th>`).join('')}</tr>${rows.join('')}</table>` : `<div class="empty">${empty}</div>`;
 const getJSON = async url => (await fetch(url)).json();
 const loaded = {};
+let histP = null;
+const getHistory = () => (histP = histP || getJSON('/history'));
 
 function md(text) {          // 관찰 일지용 아주 작은 마크다운 (제목·목록·굵게·문단)
   const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
@@ -134,6 +150,129 @@ function md(text) {          // 관찰 일지용 아주 작은 마크다운 (제
     else if (line.trim()) html += `<p>${inline(line)}</p>`;
   }
   return html + (list ? '</ul>' : '');
+}
+
+// ---------------------------------------------------------------- 차트 (SVG 직접, 의존성 없음)
+const NS = 'http://www.w3.org/2000/svg';
+const minus = s => s.replace('-', '−');           // 차트 글자는 작아서 하이픈 대신 마이너스 기호
+const SERIES = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];   // 장부 순서대로 고정 (색은 장부를 따라감)
+function svgEl(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function plot(box, render) {         // 숨은 탭에서 그리면 폭이 0이라, 폭이 생기거나 바뀔 때 다시 그림
+  box._render = render;
+  if (box.clientWidth) { box._w = box.clientWidth; render(); }
+  if (!box._ro) {
+    box._ro = new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== box._w) { box._w = box.clientWidth; box._render(); } });
+    box._ro.observe(box);
+  }
+}
+function ticks(lo, hi, n = 4) {
+  const step0 = (hi - lo) / n || 1, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function tipAt(box, html, x, y) {
+  let t = box.querySelector('.tip');
+  if (!t) { t = document.createElement('div'); t.className = 'tip'; box.appendChild(t); }
+  t.innerHTML = html;
+  t.hidden = false;
+  const w = t.offsetWidth;
+  t.style.left = Math.max(0, Math.min(x + 12, box.clientWidth - w)) + 'px';
+  t.style.top = Math.max(0, y - 10) + 'px';
+}
+function frame(box, lo, hi, H, ml, mr, fmt) {
+  const W = Math.max(280, box.clientWidth - 28), mt = 8, mb = 22;
+  const svg = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img'}, box);
+  [lo, hi] = [Math.min(lo, 0), Math.max(hi, 0)];
+  if (hi === lo) hi = lo + 1;
+  const y = v => mt + (hi - v) / (hi - lo) * (H - mt - mb);
+  for (const v of ticks(lo, hi)) {
+    svgEl('line', {x1: ml, x2: W - mr, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--sub)' : 'var(--grid)', 'stroke-width': 1}, svg);
+    svgEl('text', {x: ml - 6, y: y(v) + 4, 'text-anchor': 'end'}, svg).textContent = minus(fmt(v));
+  }
+  return {svg, W, y, x0: ml, x1: W - mr, mb, H};
+}
+
+function lineChart(box, dates, series, fmt) {
+  box.innerHTML = series.length > 1 ? `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
+  if (dates.length < 2) { box.insertAdjacentHTML('beforeend', '<div class="empty">매도한 날이 2일 이상 쌓이면 그려집니다</div>'); return; }
+  const all = series.flatMap(s => s.ys);
+  const f = frame(box, Math.min(...all), Math.max(...all), 190, 52, 92, fmt);
+  const x = i => f.x0 + i / (dates.length - 1) * (f.x1 - f.x0);
+  [0, dates.length - 1].forEach(i => svgEl('text', {x: x(i), y: f.H - 6, 'text-anchor': i ? 'end' : 'start'}, f.svg).textContent = dd(dates[i]).slice(5));
+  const ends = [];
+  series.forEach(s => {
+    svgEl('path', {d: s.ys.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${f.y(v)}`).join(''), fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round'}, f.svg);
+    ends.push({s, y: f.y(s.ys.at(-1))});
+  });
+  ends.sort((a, b) => a.y - b.y).forEach((e, i, a) => { if (i && e.y - a[i - 1].y < 13) e.y = a[i - 1].y + 13; });
+  ends.forEach(e => {                          // 끝 라벨: 이름은 글자색, 옆 짧은 선이 색 (밝은 화면 대비 보완)
+    svgEl('line', {x1: f.x1 + 4, x2: f.x1 + 12, y1: e.y, y2: e.y, stroke: e.s.color, 'stroke-width': 2}, f.svg);
+    svgEl('text', {x: f.x1 + 15, y: e.y + 4}, f.svg).textContent = `${e.s.short} ${minus(fmt(e.s.ys.at(-1)))}`;
+  });
+  const cross = svgEl('line', {y1: 8, y2: f.H - f.mb, stroke: 'var(--sub)', 'stroke-width': 1, visibility: 'hidden'}, f.svg);
+  const hit = svgEl('rect', {x: f.x0, y: 0, width: f.x1 - f.x0, height: f.H, fill: 'transparent'}, f.svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = f.svg.getBoundingClientRect(), px = (ev.clientX - r.left) * f.W / r.width;
+    const i = Math.max(0, Math.min(dates.length - 1, Math.round((px - f.x0) / (f.x1 - f.x0) * (dates.length - 1))));
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+    tipAt(box, `<b>${dd(dates[i])}</b>` + series.map(s => `<div><i style="display:inline-block;width:8px;height:3px;background:${s.color};margin-right:5px;vertical-align:middle"></i>${esc(s.short)} <b>${fmt(s.ys[i])}</b></div>`).join(''),
+          x(i) * r.width / f.W, 30);
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); box.querySelector('.tip').hidden = true; });
+}
+
+function barChart(box, items, fmt) {               // 거래별 수익률: 오른 거래는 빨강, 내린 거래는 파랑 (국내 관례)
+  box.innerHTML = '';
+  if (!items.length) { box.innerHTML = '<div class="empty">매매 완료 없음</div>'; return; }
+  const f = frame(box, Math.min(...items.map(d => d.v)), Math.max(...items.map(d => d.v)), 170, 52, 8, fmt);
+  const bw = (f.x1 - f.x0) / items.length, gap = bw > 6 ? 2 : 0;
+  items.forEach((d, i) => {
+    const y0 = f.y(0), y1 = f.y(d.v), h = Math.max(1, Math.abs(y1 - y0));
+    const bar = svgEl('rect', {x: f.x0 + i * bw + gap / 2, y: Math.min(y0, y1), width: Math.max(1, bw - gap), height: h,
+                               rx: Math.min(2, bw / 4), fill: d.v >= 0 ? 'var(--up)' : 'var(--down)'}, f.svg);
+    const hit = svgEl('rect', {x: f.x0 + i * bw, y: 0, width: bw, height: f.H - f.mb, fill: 'transparent'}, f.svg);
+    hit.addEventListener('mousemove', ev => { const r = f.svg.getBoundingClientRect(); tipAt(box, d.tip, ev.clientX - r.left, ev.clientY - r.top); bar.style.opacity = .7; });
+    hit.addEventListener('mouseleave', () => { box.querySelector('.tip').hidden = true; bar.style.opacity = 1; });
+  });
+}
+
+function hbarChart(box, items, fmt) {               // 장부별 손익 합 (가로 막대, 값은 막대 끝에 글자색으로)
+  const lo = Math.min(0, ...items.map(d => d.v)), hi = Math.max(0, ...items.map(d => d.v)) || 1;
+  const W = Math.max(320, box.clientWidth - 28), lw = 140, vw = 90, row = 26;
+  const x = v => lw + (v - lo) / (hi - lo) * (W - lw - vw);
+  const svg = svgEl('svg', {viewBox: `0 0 ${W} ${items.length * row + 6}`, role: 'img'}, (box.innerHTML = '', box));
+  svgEl('line', {x1: x(0), x2: x(0), y1: 0, y2: items.length * row, stroke: 'var(--sub)'}, svg);
+  items.forEach((d, i) => {
+    const y = i * row + 5;
+    svgEl('text', {x: lw - 8, y: y + 13, 'text-anchor': 'end'}, svg).textContent = d.label;
+    svgEl('rect', {x: Math.min(x(0), x(d.v)), y, width: Math.max(1, Math.abs(x(d.v) - x(0))), height: 16, rx: 3,
+                   fill: d.v >= 0 ? 'var(--up)' : 'var(--down)'}, svg);
+    svgEl('text', {x: Math.max(x(0), x(d.v)) + 6, y: y + 13}, svg).textContent = d.n ? minus(fmt(d.v)) : '매매 없음';
+  });
+}
+
+function drawCurves(books, trades) {
+  const fams = {};
+  for (const b of books) (fams[b.label.split('·')[1].replace(/ v\d+$/, '')] ??= []).push(b);
+  $('curves').innerHTML = Object.keys(fams).map((f, i) => `<div class="card chart" id="curve-${i}"><h3 style="margin-bottom:6px">${esc(f)}</h3></div>`).join('');
+  Object.entries(fams).forEach(([f, bs], i) => {
+    const box = $('curve-' + i), title = box.innerHTML;
+    const day = t => t.sell_time.slice(0, 10).replace(/-/g, '');
+    const dates = [...new Set(trades.filter(t => bs.some(b => b.book === t.book)).map(day))].sort();
+    const series = bs.slice(0, 4).map((b, k) => {
+      let cum = 0;
+      const ys = dates.map(dt => (cum += trades.filter(t => t.book === b.book && day(t) === dt).reduce((s, t) => s + t.profit, 0)) / b.capital);
+      return {name: b.label, short: `${b.label.split('·')[0]} ${b.label.match(/v\d+$/)?.[0] ?? ''}`, color: SERIES[k], ys};
+    });
+    plot(box, () => { lineChart(box, dates, series, v => (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%'); box.insertAdjacentHTML('afterbegin', title); });
+  });
 }
 
 // ---------------------------------------------------------------- 대시보드 · AI 판단 (날짜별)
@@ -156,6 +295,7 @@ async function loadDay(day) {
       <div class="sub">매도 ${b.closed}건 · 승 ${b.wins}건${b.closed ? ` (${Math.round(b.wins / b.closed * 100)}%)` : ''} · 이날 <span class="${cls(b.day_realized)}">${won(b.day_realized)}</span>원</div>
       ${b.desc ? `<div class="desc">${esc(b.desc)}</div>` : ''}
     </div>`).join('');
+  drawCurves(d.books, (await getHistory()).trades);
 
   $('holdings').innerHTML = table(['장부', '종목', '수량#', '매입가#', '매입 금액#', '산 시각'],
     held.map(p => `<tr><td>${esc(p.label)}</td><td>${esc(p.name)} <span class="sub">${esc(p.code)}</span></td>
@@ -200,6 +340,9 @@ function renderHist() {
     + kpi('이익 ÷ 손실', b.pf == null ? '-' : b.pf.toFixed(2), '1 이상이면 번 것') + kpi('평균 보유', b.avg_days.toFixed(1) + '일')
     + kpi('손익 합', won(b.profit) + '원', '', cls(b.profit)) : '';
   $('hist-count').textContent = rows.length + '건';
+  const bars = rows.slice().reverse().map(r => ({v: r.ret,
+    tip: `<b>${esc(r.name)}</b> <span class="sub">${esc(r.label)}</span><div>${esc(r.buy_time.slice(5, 10))} → ${esc(r.sell_time.slice(5, 10))} · <b class="${cls(r.ret)}">${pct(r.ret)}</b> (${won(r.profit)}원)</div>`}));
+  plot($('hist-chart'), () => barChart($('hist-chart'), bars, pct));
   $('hist').innerHTML = table(['매도일', '장부', '종목', '보유#', '수익률#', '손익#', '산 이유 · 판 이유'],
     rows.map(r => `<tr><td>${esc(r.sell_time.slice(0, 10))}</td><td>${esc(r.label)}</td>
       <td>${esc(r.name)} <span class="sub">${r.code}</span><div class="sub">${won(r.buy_price)} → ${won(r.sell_price)}</div></td>
@@ -218,9 +361,10 @@ function summarize(rows) {
           profit: rows.reduce((s, r) => s + r.profit, 0), avg_days: rows.reduce((s, r) => s + r.days, 0) / rows.length};
 }
 async function loadHist() {
-  hist = await getJSON('/history');
+  hist = await getHistory();
   renderHist();
   const st = hist.books;
+  plot($('pnl-chart'), () => hbarChart($('pnl-chart'), st.map(b => ({label: b.label, v: b.stats.profit || 0, n: b.stats.n})), v => won(v) + '원'));
   $('compare').innerHTML = table(['장부', '매매#', '승률#', '평균 이익#', '평균 손실#', '이익 ÷ 손실#', '평균 보유#', '손익 합#'],
     st.map(b => { const s = b.stats; return `<tr><td>${esc(b.label)}</td><td class="n">${s.n}</td>${s.n ? `
       <td class="n">${Math.round(s.win_rate * 100)}%</td><td class="n up">${pct(s.avg_win)}</td><td class="n down">${pct(s.avg_loss)}</td>
