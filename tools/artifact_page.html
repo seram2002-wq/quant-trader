@@ -58,6 +58,11 @@
   .qt-table th, .qt-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
   .qt-table th { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
   .qt-table .qt-l { text-align: left; }
+  .qt-btn { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--color-border-line); border-radius: 6px; background: none; color: inherit; cursor: pointer; white-space: nowrap; }
+  .qt-btn:disabled { opacity: .6; cursor: wait; }
+  .qt-table td[colspan] { white-space: normal; padding: 12px 8px 16px; line-height: 1.6; max-width: 0; }
+  .qt-table td[colspan] details { margin: 8px 0; }
+  .qt-table td[colspan] summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
   .qt-v3 tbody tr { cursor: pointer; }
   .qt-up { color: var(--qt-up); } .qt-down { color: var(--qt-down); }
   /* 주간 랭킹: 애플 느낌 카드. 🏁 전광판(밝은 배경 고정) ↔ 📈 트레이딩 룸(검정 고정) — 보는 사람 테마와 상관없이 이 두 세계만 씀 */
@@ -297,8 +302,9 @@
     </div>
     <div class="qt-panel">
       <h2>거래와 메모</h2>
-      <p class="qt-note">메모는 나만 봅니다 (한 줄, 200자까지). 칸을 벗어나면 저장됩니다.</p>
-      <div style="overflow-x:auto" data-draw="my-trades" data-source="mine_whatif memos"></div>
+      <p class="qt-note">메모는 나만 봅니다 (한 줄, 200자까지). 칸을 벗어나면 저장됩니다.
+        <strong>이유 찾기</strong>를 누르면 그 거래의 차트와, 내 전략 설명에 비춘 GPT 설명(왜 이렇게 끝났나, 로직을 어디서 고쳐 볼지)이 열립니다.</p>
+      <div style="overflow-x:auto" data-draw="my-trades" data-source="mine_whatif memos mine_explain"></div>
     </div>
   </section>
 </div>
@@ -1073,6 +1079,91 @@
                         mk('p', 'qt-note', `${r.trades}건으로 ${String(r.made).replace('T', ' ').slice(0, 16)}에 만듦`));
   });
 
+  // 이유 찾기: 연 거래만 차트·설명을 그린다 (열린 상태는 다시 그려도 유지)
+  const openWhy = new Set(), barsOf = new Map(), explained = new Map();
+  const whyChart = (el, r, data) => {
+    const b = data.bars;
+    if (!b.length) { el.textContent = '이 거래 기간의 분봉이 없습니다.'; return; }
+    const buy = +r.buy, sell = +r.sell;
+    const idx = (day, hhmm) => { const i = b.findIndex((x) => x.day + x.hhmm >= day + hhmm); return i < 0 ? b.length - 1 : i; };
+    const iBuy = idx(r.buy_day, r.buy_hhmm), iSell = idx(r.sell_day, r.sell_hhmm);
+    const W = el.clientWidth || 600, H = 240, m = { t: 14, r: 12, b: 26, l: 64 };
+    const x = d3.scaleLinear().domain([0, b.length - 1]).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([d3.min(b, (v) => v.low), d3.max(b, (v) => v.high)]).nice().range([H - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
+      .attr('aria-label', `${r.name} 산 때부터 판 날까지 가격과 매수·매도 지점`);
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r)).tickFormat('')).call((g) => g.select('.domain').remove());
+    const days = [...new Set(b.map((v) => v.day))];
+    const ticks = days.length > 1 ? days.map((dd) => b.findIndex((v) => v.day === dd))
+      : b.map((v, i) => (v.hhmm.endsWith('00') ? i : -1)).filter((i) => i >= 0);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).tickValues(ticks).tickFormat((i) => (days.length > 1 ? window.qtDate(b[i].day).slice(5) : `${b[i].hhmm.slice(0, 2)}:00`)));
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(d3.format(',')));
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(buy)).attr('y2', y(buy))
+      .attr('stroke', 'currentColor').attr('stroke-opacity', 0.35).attr('stroke-dasharray', '4 3');
+    svg.append('rect').attr('x', x(iBuy)).attr('width', Math.max(1, x(iSell) - x(iBuy))).attr('y', m.t).attr('height', H - m.t - m.b)
+      .attr('fill', 'currentColor').attr('fill-opacity', 0.06);
+    svg.append('path').datum(b).attr('fill', 'none').attr('stroke', 'currentColor').attr('stroke-width', 1.5)
+      .attr('d', d3.line().x((v, i) => x(i)).y((v) => y(v.close)));
+    const tri = d3.symbol().type(d3.symbolTriangle).size(80);
+    svg.append('path').attr('d', tri).attr('transform', `translate(${x(iBuy)},${y(buy) + 12})`).style('fill', 'var(--qt-up)');
+    svg.append('path').attr('d', tri).attr('transform', `translate(${x(iSell)},${y(sell) - 12}) rotate(180)`).style('fill', 'var(--qt-down)');
+    const tip = d3.select(el).append('div').attr('class', 'qt-tip').style('display', 'none');
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const i = Math.max(0, Math.min(b.length - 1, Math.round(x.invert(d3.pointer(ev)[0])))), v = b[i];
+        tip.style('display', null).style('left', `${x(i) + 8}px`).style('top', `${y(v.close)}px`)
+          .text(`${window.qtDate(v.day).slice(5)} ${v.hhmm.slice(0, 2)}:${v.hhmm.slice(2)} · ${d3.format(',')(v.close)}원 (산 값 대비 ${window.qtPct((v.close / buy - 1) * 100, 1)})`);
+      })
+      .on('pointerleave', () => tip.style('display', 'none'));
+    el.style.position = 'relative';
+    el.append(mk('p', 'qt-note', `▲ 산 때 ${d3.format(',.0f')(buy)}원 · ▼ 판 때 ${d3.format(',.0f')(sell)}원 · 점선은 산 값, 옅은 칸은 들고 있던 동안` +
+      (data.missing.length ? ` · 분봉 없는 날: ${data.missing.join(', ')}` : '')));
+  };
+  const whyText = (box, e) => {
+    const sec = (title, open, ...kids) => { const d = mk('details'); d.open = open; d.append(mk('summary', null, title), ...kids); return d; };
+    const ul = (items, f) => { const l = mk('ul'); (items || []).forEach((t) => l.append(f ? f(t) : mk('li', null, t))); return l; };
+    const causes = ul(e.causes, (c) => { const li = mk('li'); li.append(mk('strong', null, c.cause), mk('span', 'qt-note', ` (확실도 ${c.confidence})`), mk('div', null, `근거: ${c.evidence}`)); return li; });
+    const fixes = mk('ol');
+    (e.fixes || []).forEach((f) => { const li = mk('li'); li.append(mk('strong', null, f.idea), mk('div', null, `왜: ${f.why}`), mk('div', 'qt-note', `확인 방법: ${f.how_to_test}`)); fixes.append(li); });
+    box.replaceChildren(mk('p', null, ''), sec('무슨 일이 있었나', false, mk('p', null, e.story)),
+      sec('내 전략 규칙과 비교', true, ul(e.strategy_check)), sec('왜 이렇게 끝났나 (원인 후보)', true, causes),
+      sec('만약에가 말하는 것', false, mk('p', null, e.what_if)), sec('고쳐 볼 후보 (백테스트로 확인할 가설)', true, fixes),
+      mk('p', 'qt-note', `한계: ${e.caution} · ${String(e.made).replace('T', ' ').slice(0, 16)}에 만듦`));
+    box.firstChild.append(mk('strong', null, '한 줄 결론: '), document.createTextNode(e.conclusion));
+  };
+  const whyPanel = (td, r, width) => {
+    // 표가 옆으로 길어도 설명은 보이는 폭에 맞춰 왼쪽에 붙어 있게
+    const wrap = mk('div'), chart = mk('div', 'qt-chart'), text = mk('div');
+    wrap.style.cssText = `position:sticky;left:8px;width:${Math.max(280, width - 16)}px`;
+    wrap.append(chart, text);
+    td.replaceChildren(wrap);
+    const got = barsOf.get(r.key);
+    if (got) whyChart(chart, r, got);
+    else {
+      chart.textContent = '차트 불러오는 중…';
+      fetch(`/team/mine/bars?key=${encodeURIComponent(r.key)}`).then((x) => (x.ok ? x.json() : Promise.reject(x.status)))
+        .then((data) => { barsOf.set(r.key, data); chart.replaceChildren(); whyChart(chart, r, data); })
+        .catch(() => { chart.textContent = '차트를 불러오지 못했습니다.'; });
+    }
+    const e = explained.get(r.key) || (ok('mine_explain') || []).find((x) => x.key === r.key);
+    if (e) { whyText(text, e); return; }
+    const btn = mk('button', 'qt-btn', 'GPT에게 이 거래 설명 듣기');
+    const note = mk('p', 'qt-note', '내 전략 설명·분봉·만약에·메모를 보내 설명을 받습니다. 한 번 만든 설명은 저장되고, 하루 5번까지 새로 만들 수 있습니다. 30초쯤 걸립니다.');
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = '설명 만드는 중… (30초쯤)';
+      try {
+        const res = await fetch('/team/mine/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: r.key }) });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || `오류 ${res.status}`);
+        explained.set(r.key, body);
+        whyText(text, body);
+      } catch (err) { btn.disabled = false; btn.textContent = 'GPT에게 이 거래 설명 듣기'; note.textContent = `만들지 못했습니다: ${err.message}`; }
+    };
+    text.replaceChildren(btn, note);
+  };
+
   dash.draw('my-trades', (box) => {
     if (!window.QT_USER) return;
     const rows = mineRows().slice().sort((a, b) => (a.sell_day + a.sell_hhmm < b.sell_day + b.sell_hhmm ? 1 : -1));
@@ -1080,11 +1171,26 @@
     const memos = Object.fromEntries((ok('memos') || []).map((m) => [m.key, m.text]));
     const t = mk('table', 'qt-table');
     const head = mk('tr');
-    ['판 날', '종목', '장부', '실제', ...Object.values(NAMES), '메모'].forEach((h, i) => head.append(mk('th', i < 3 || h === '메모' ? 'qt-l' : null, h)));
+    const shows = [];
+    const cols = ['', '판 날', '종목', '장부', '실제', ...Object.values(NAMES), '메모'];
+    cols.forEach((h, i) => head.append(mk('th', i < 4 || h === '메모' ? 'qt-l' : null, h)));
     t.append(head);
     rows.forEach((r) => {
-      const tr = mk('tr');
-      tr.append(mk('td', 'qt-l', `${window.qtDate(r.sell_day).slice(5)} ${r.sell_hhmm.slice(0, 2)}:${r.sell_hhmm.slice(2)}`),
+      const tr = mk('tr'), btn = mk('button', 'qt-btn');
+      const detail = mk('tr'), td = mk('td', 'qt-l');
+      td.colSpan = cols.length;
+      detail.append(td);
+      const show = () => {
+        const open = openWhy.has(r.key);
+        btn.textContent = open ? '닫기 ▾' : '이유 찾기 ▸';
+        btn.setAttribute('aria-expanded', String(open));
+        detail.hidden = !open;
+        if (open && !td.firstChild) whyPanel(td, r, box.clientWidth);
+      };
+      btn.onclick = () => { if (openWhy.has(r.key)) openWhy.delete(r.key); else openWhy.add(r.key); show(); };
+      const bcell = mk('td', 'qt-l');
+      bcell.append(btn);
+      tr.append(bcell, mk('td', 'qt-l', `${window.qtDate(r.sell_day).slice(5)} ${r.sell_hhmm.slice(0, 2)}:${r.sell_hhmm.slice(2)}`),
                 mk('td', 'qt-l', r.name), mk('td', 'qt-l', r.book), mk('td', window.qtSign(r.actual), window.qtPct(+r.actual)));
       Object.keys(NAMES).forEach((k) => tr.append(r[k] === '' || r[k] == null ? mk('td', null, '—') : mk('td', window.qtSign(r[k]), window.qtPct(+r[k]))));
       const cell = mk('td', 'qt-l');
@@ -1101,8 +1207,10 @@
       };
       cell.append(input);
       tr.append(cell);
-      t.append(tr);
+      t.append(tr, detail);
+      shows.push(show);
     });
     box.replaceChildren(t);
+    shows.forEach((f) => f());                       // 화면에 붙은 뒤에 그려야 폭을 잼
   });
 </script>

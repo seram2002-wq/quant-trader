@@ -14,6 +14,7 @@
 팀 전광판은 tools/dashboard.py와 같은 화면·자료(data/artifact, 윈도우에서 만든 것)를 읽기만 한다. 말풍선·리액션 저장은 이 서버의 data/team_store.json
 .env의 BASE_URL(예: https://xxx.ts.net)이 링크 앞부분, 없으면 요청 받은 주소. AUTH_SECURE_COOKIE=1이면 쿠키를 HTTPS 전용으로 (5블록)
 """
+import asyncio
 import base64
 import hashlib
 import html
@@ -171,14 +172,43 @@ def team_data(name: str):
 @app.get('/team/mine/{name}')
 def team_mine(request: Request, name: str):
     """본인 것만 보는 자료 (만약에 계산, GPT 주간 복기). 전광판 이름이 없는 계정은 빈 목록"""
-    if name == 'review':
+    if name in ('review', 'explain'):                # 주간 복기 / 거래별 이유 찾기 (gpt_review.py가 만든 것)
+        base = REVIEWS / uid(request.state.user)
         return as_json([json.loads(f.read_text(encoding='utf-8'))
-                        for f in sorted((REVIEWS / uid(request.state.user)).glob('*.json'))])
+                        for f in sorted((base / 'explain' if name == 'explain' else base).glob('*.json'))])
+    if name == 'bars':                               # 내 거래 차트: 남의 거래 key면 404
+        from tools import gpt_review
+        r = gpt_review.my_trade(request.state.person, request.query_params.get('key', ''))
+        if not r:
+            return JSONResponse({'error': '내 거래가 아닙니다'}, 404)
+        return as_json(personal.trade_bars(r['code'], r['buy_day'], r['sell_day']))
     rows = dashboard.team_data(name) if name in PRIVATE else None
     if rows is None:
         return JSONResponse({'error': '없는 자료'}, 404)
     me = request.state.person
     return as_json([r for r in rows if me and r.get('person') == me])
+
+
+@app.post('/team/mine/explain')
+async def team_explain(request: Request):
+    """거래 한 건 GPT 설명 만들기 (본인 거래만, 하루 상한). 한 번 만든 건 저장해 두고 다시 묻지 않음"""
+    from tools import gpt_review
+    if request.headers.get('content-type', '').split(';')[0] != 'application/json':
+        return JSONResponse({'error': 'JSON만 받습니다'}, 415)
+    try:
+        key = json.loads(await request.body())['key']
+    except (ValueError, KeyError, TypeError):
+        return JSONResponse({'error': '형식이 다름'}, 400)
+    if not isinstance(key, str) or not 0 < len(key) <= 200:
+        return JSONResponse({'error': '형식이 다름'}, 400)
+    st = request.state
+    try:                                             # GPT 기다리는 동안 다른 요청을 막지 않게 스레드에서
+        res = await asyncio.to_thread(gpt_review.explain, st.user, st.role, st.person, key, log=log.info)
+    except LookupError as ex:
+        return JSONResponse({'error': str(ex)}, 404)
+    except gpt_review.gpt.GPTError as ex:
+        return JSONResponse({'error': str(ex)}, 429 if '까지' in str(ex) or '상한' in str(ex) else 502)
+    return as_json(res)
 
 
 @app.get('/team/store')
