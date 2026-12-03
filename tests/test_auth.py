@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from tools import auth, personal, personal_api
 
 EMAIL, PW = 'me@example.com', 'correct horse 1'
+TEAM = 'mate@example.com'
 
 
 class Base(unittest.TestCase):
@@ -25,7 +26,7 @@ class Base(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.addCleanup(shutil.rmtree, self.dir, True)
-        auth.set_password(EMAIL, PW)
+        auth.set_password(EMAIL, PW, role='owner')
 
 
 class Auth(Base):
@@ -113,8 +114,42 @@ class Auth(Base):
         h = auth.hash_password(PW)
         (db.parent / 'users.json').write_text(json.dumps({'users': {EMAIL: {'hash': h, 'created': '2026-12-03T00:00:00'}}}),
                                              encoding='utf-8')
-        self.assertEqual(auth.users(db), [(EMAIL, '2026-12-03T00:00:00')])
+        self.assertEqual(auth.users(db), [(EMAIL, '2026-12-03T00:00:00', 'owner')])
         self.assertTrue(auth.login(EMAIL, PW, path=db))
+
+    def test_roles_default_team_kept_on_password_change_and_old_db_becomes_owner(self):
+        auth.set_password(TEAM, PW)
+        self.assertEqual(dict((e, r) for e, _, r in auth.users()), {EMAIL: 'owner', TEAM: 'team'})
+        auth.set_password(EMAIL, 'another password 9')                 # 역할을 안 주면 그대로
+        self.assertEqual(auth.session(auth.login(EMAIL, 'another password 9'))[1], 'owner')
+        self.assertTrue(auth.set_role(TEAM, 'owner'))
+        self.assertFalse(auth.set_role('nobody@example.com', 'team'))
+        with self.assertRaises(auth.AuthError):
+            auth.set_role(TEAM, 'admin')
+        import sqlite3
+        old = self.dir / 'old45.db'                                    # 4.5블록 DB (role 칸 없음)
+        con = sqlite3.connect(old)
+        con.execute('CREATE TABLE users (email TEXT PRIMARY KEY, hash TEXT NOT NULL, created TEXT NOT NULL)')
+        con.execute('INSERT INTO users VALUES (?, ?, ?)', (EMAIL, auth.hash_password(PW), 'x'))
+        con.commit()
+        con.close()
+        self.assertEqual(auth.users(old), [(EMAIL, 'x', 'owner')])
+        auth.set_password(TEAM, PW, path=old)
+        self.assertEqual(dict((e, r) for e, _, r in auth.users(old))[TEAM], 'team')
+
+    def test_invite_makes_team_account_usable_only_through_link(self):
+        tok = auth.invite(' Mate@Example.com ')
+        self.assertEqual(dict((e, r) for e, _, r in auth.users())[TEAM], 'team')
+        with self.assertRaises(auth.AuthError):
+            auth.invite(TEAM)                                          # 이미 있는 계정
+        self.t += (auth.INVITE_DAYS * 24 - 1) * 3600                   # 30분이 아니라 며칠 살아 있음
+        auth.use_reset(tok, 'mate password 1')
+        self.assertTrue(auth.login(TEAM, 'mate password 1'))
+        with self.assertRaises(auth.AuthError):
+            auth.use_reset(tok, 'again password 2')                    # 한 번만
+        late = auth.invite('late@example.com')
+        self.t += auth.INVITE_DAYS * 86400 + 1
+        self.assertIsNone(auth.reset_email(late))
 
 
 class Api(Base):
@@ -165,6 +200,42 @@ class Api(Base):
         self.assertEqual(ok.headers['location'], '/login?reset=1')
         self.assertEqual(self.c.post('/reset', data={'token': token, 'password': 'x' * 12, 'password2': 'x' * 12}).status_code, 400)
         self.assertEqual(self.login('new password 1').status_code, 303)
+
+    def test_team_role_sees_only_team_board(self):
+        auth.set_password(TEAM, PW)
+        r = self.c.post('/login', data={'email': TEAM, 'password': PW}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        r = self.c.get('/', follow_redirects=False)
+        self.assertEqual((r.status_code, r.headers['location']), (303, '/team'))
+        for path in ('/data', '/history', '/watch', '/reports', '/docs', '/openapi.json',
+                     '/bars?code=069500&from=20261201&to=20261202', '/team/../data', '/teamx'):
+            self.assertIn(self.c.get(path).status_code, (403, 404), path)
+        self.assertEqual(self.c.get('/data').status_code, 403)
+        page = self.c.get('/team')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('action="/logout"', page.text)
+        self.assertNotIn('이 PC에서 보는', page.text)
+        self.assertIsInstance(self.c.get('/team/data/strategy').json(), (dict, list))
+        self.assertEqual(self.c.get('/team/data/no_such').status_code, 404)
+        self.assertEqual(self.c.get('/me').json(), {'email': TEAM})
+        self.assertEqual(self.c.get('/_blob/' + '0' * 32).status_code, 404)
+
+    def test_team_store_saves_only_allowed_paths(self):
+        auth.set_password(TEAM, PW)
+        self.c.post('/login', data={'email': TEAM, 'password': PW})
+        store = self.dir / 'store.json'
+        with mock.patch.object(personal_api, 'TEAM_STORE', store):
+            ok = self.c.post('/team/store', json={'path': 'data/team/bubbles/a1', 'data': {'text': 'hi'}})
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(self.c.get('/team/store?path=data/team/bubbles').json(), [{'text': 'hi', 'id': 'a1'}])
+            for bad in ({'path': '../x/a', 'data': {}}, {'path': 'data/team/bubbles/a1', 'data': 'str'}):
+                self.assertEqual(self.c.post('/team/store', json=bad).status_code, 400)
+            self.assertEqual(self.c.post('/team/store', content='{}', headers={'content-type': 'text/plain'}).status_code, 415)
+
+    def test_owner_sees_both(self):
+        self.login()
+        self.assertEqual(self.c.get('/', follow_redirects=False).status_code, 200)
+        self.assertEqual(self.c.get('/team').status_code, 200)
 
     def test_login_screen_escapes_input(self):
         r = self.c.post('/login', data={'email': '"><script>x</script>', 'password': 'p'})

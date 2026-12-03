@@ -10,21 +10,25 @@
 비밀번호 찾기: /forgot에서 이메일을 넣으면 재설정 링크(30분, 한 번만)를
     .env에 SMTP_HOST·SMTP_PORT·SMTP_USER·SMTP_PASSWORD·SMTP_FROM이 있으면 메일로 보내고,
     없으면 이 서버 창(로그)에만 찍는다 → 관리자가 직접 전해 준다. python -m tools.add_user reset 이메일 로도 만든다
+역할 (6블록): owner는 모든 주소, team은 팀 전광판(/team, /team/*, /_blob/*)과 /me·/logout만. 나머지는 403
+팀 전광판은 tools/dashboard.py와 같은 화면·자료(data/artifact, 윈도우에서 만든 것)를 읽기만 한다. 말풍선·리액션 저장은 이 서버의 data/team_store.json
 .env의 BASE_URL(예: https://xxx.ts.net)이 링크 앞부분, 없으면 요청 받은 주소. AUTH_SECURE_COOKIE=1이면 쿠키를 HTTPS 전용으로 (5블록)
 """
 import html
 import json
 import logging
 import os
+import re
 import smtplib
+import threading
 from email.message import EmailMessage
 from urllib.parse import parse_qs, quote
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Path, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
-from tools import auth, personal
+from tools import auth, dashboard, personal
 
 load_dotenv(personal.ROOT / '.env')
 log = logging.getLogger('uvicorn.error')
@@ -34,18 +38,25 @@ DAY = r'^\d{8}$'
 CODE = r'^[0-9A-Z]{6}$'
 COOKIE = 'session'
 PUBLIC = {'/login', '/forgot', '/reset'}            # 로그인 없이 여는 주소. 나머지(/docs, /openapi.json 포함)는 모두 막힘
+TEAM_OK = re.compile(r'^/(team(/[a-z_0-9]+)*|_blob/[0-9a-f]{32}|me|logout)$')   # team 역할이 여는 주소 (나머지는 막는 쪽이 기본)
+TEAM_STORE = personal.ROOT / 'data' / 'team_store.json'    # VM에서도 쓰기 되는 곳 (QT_DATA 공유 폴더는 읽기 전용)
+_store_lock = threading.Lock()
 
 
 @app.middleware('http')
 async def require_login(request: Request, call_next):
     """모든 요청을 한 곳에서 검사 (주소마다 붙이다 빠뜨리는 일이 없게)"""
     if request.url.path not in PUBLIC:
-        user = auth.session_user(request.cookies.get(COOKIE))
-        if not user:
-            if request.method == 'GET' and request.url.path == '/':
+        s = auth.session(request.cookies.get(COOKIE))
+        if not s:
+            if request.method == 'GET' and request.url.path in ('/', '/team'):
                 return RedirectResponse('/login', 303)
             return JSONResponse({'error': '로그인이 필요합니다'}, 401)
-        request.state.user = user
+        request.state.user, request.state.role = s
+        if s[1] != 'owner' and not TEAM_OK.match(request.url.path):
+            if request.method == 'GET' and request.url.path == '/':
+                return RedirectResponse('/team', 303)
+            return JSONResponse({'error': '볼 수 없는 화면입니다'}, 403)
     return await call_next(request)
 
 
@@ -95,6 +106,60 @@ def bars(code: str = Query(..., pattern=CODE), start: str = Query(..., alias='fr
 def me(request: Request):
     """로그인한 이메일 (화면 위쪽 표시용)"""
     return {'email': request.state.user}
+
+
+# ------------------------------------------------------------ 팀 전광판 (6블록)
+TEAM_NOTE = ('<p class="local-note">팀 전광판 · 자료는 주인 PC에서 모아 둔 것 (장 마감 뒤 갱신) '
+             '<form method="post" action="/logout" style="display:inline"><button style="font:inherit;font-size:12px;'
+             'padding:2px 8px;margin-left:8px;border:1px solid #c9ced8;border-radius:6px;background:none;color:inherit;'
+             'cursor:pointer">로그아웃</button></form></p>')
+
+
+@app.get('/team', include_in_schema=False)
+def team():
+    """tools/dashboard.py와 같은 화면. 자료를 다시 만들지는 않는다 (VM에는 키도 쓰기 권한도 없음)"""
+    page = dashboard.team_page().decode('utf-8')
+    return HTMLResponse(re.sub(r'<p class="local-note">.*?</p>', lambda _: TEAM_NOTE, page, count=1, flags=re.S))
+
+
+@app.get('/team/data/{name}')
+def team_data(name: str):
+    """전광판 자료 하나 (data/artifact의 csv, strategy는 전략 요약)"""
+    rows = dashboard.team_data(name)
+    return JSONResponse({'error': '없는 자료'}, 404) if rows is None else as_json(rows)
+
+
+@app.get('/team/store')
+def team_store(path: str = ''):
+    """말풍선·리액션·찜·전략 설명"""
+    return as_json(dashboard.store_rows(path, TEAM_STORE))
+
+
+@app.post('/team/store')
+async def team_store_set(request: Request):
+    if request.headers.get('content-type', '').split(';')[0] != 'application/json':
+        return JSONResponse({'error': 'JSON만 받습니다'}, 415)
+    raw = await request.body()
+    if not 0 < len(raw) <= 10_000:
+        return JSONResponse({'error': '내용이 없거나 너무 큼'}, 400)
+    try:
+        body = json.loads(raw)
+        doc, data = body['path'], body['data']
+    except (ValueError, KeyError, TypeError):
+        return JSONResponse({'error': '형식이 다름'}, 400)
+    if not isinstance(doc, str) or not dashboard.STORE_PATH.match(doc) or not isinstance(data, dict):
+        return JSONResponse({'error': '저장할 수 없는 경로'}, 400)
+    with _store_lock:                                # 읽고-고쳐-쓰기라 동시에 두 번 오면 하나가 사라질 수 있어서
+        TEAM_STORE.parent.mkdir(parents=True, exist_ok=True)
+        dashboard.store_set(doc, data, TEAM_STORE)
+    return {'ok': True}
+
+
+@app.get('/_blob/{bid}', include_in_schema=False)
+def blob(bid: str = Path(..., pattern=r'^[0-9a-f]{32}$')):
+    """팀원 프로필 사진"""
+    f = dashboard.DATA / 'artifact' / 'blobs' / f'{bid}.webp'
+    return FileResponse(f, media_type='image/webp') if f.exists() else JSONResponse({'error': '없는 사진'}, 404)
 
 
 # ------------------------------------------------------------ 로그인 화면 (2블록)

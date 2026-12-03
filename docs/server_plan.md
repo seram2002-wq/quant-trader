@@ -32,17 +32,18 @@
   - `systemd` 서비스 (자동 시작, 죽으면 재시작), `journalctl` 로그, 로그인 실패 기록
   - `ufw`: 22, 80, 443만
   - ✅ VM 재부팅해도 서버가 저절로 뜸, 열린 포트가 계획한 것뿐
-- [ ] **4.5 SQLite로 로그인 자료 (반 블록)** — 코드 12-03: `data/auth/auth.db`, 세션 토큰도 sha256만, 잠금은 logins 기록에서 계산, users.json은 처음 한 번 옮김
+- [x] **4.5 SQLite로 로그인 자료 (반 블록)** — 12-03 완료 (VM에서 users.json 자동 이동, 재시작 뒤 세션 유지 확인): `data/auth/auth.db`, 세션 토큰도 sha256만, 잠금은 logins 기록에서 계산, users.json은 처음 한 번 옮김
   - 표 설계: 계정, 세션, 재설정 토큰(sha256), 로그인 기록(시각·이메일·IP·성공 여부)
   - `tools/auth.py` 안쪽 저장만 `sqlite3`로 교체 (주소·화면은 그대로), `users.json` 옮기기
   - 매매 장부(CSV)와 run.py는 그대로
   - ✅ 서버를 다시 켜도 로그인 유지·잠금 유지, "최근 24시간 IP별 실패" 같은 쿼리 연습
-- [ ] **5. nginx + HTTPS**
+- [x] **5. nginx + HTTPS** — 12-03 완료: 자체 인증서, 80 → 443, uvicorn은 127.0.0.1:8000만, `X-Forwarded-For`는 nginx가 덮어씀, 보안 헤더 4개(HSTS는 6블록 ts.net에서), `AUTH_SECURE_COOKIE=1`, 포트 포워딩 8443 → 443·8080 → 80
   - 리버스 프록시, 연습용 자체 인증서, HTTP → HTTPS, 쿠키 `Secure`, 보안 헤더
   - ✅ `https://`로만 열림, 쿠키 설정 세 가지 확인
 - [ ] **6. Tailscale로 팀원 접속**
   - VM·내 기기에 Tailscale, MagicDNS, `tailscale cert`로 `xxx.ts.net` HTTPS (5블록 인증서 교체)
   - 팀원 4명 초대·계정·이메일 허용 목록, 팀 전광판도 같은 로그인 뒤로
+  - 12-03 코드: 역할 owner/team (`users.role`, 예전 계정은 owner로), team은 `/team`·`/team/*`·`/_blob/*`·`/me`·`/logout`만 (나머지 403). `/team`은 `data/artifact`를 읽기만, 말풍선 저장은 VM `data/team_store.json`. d3를 cdnjs에서 받으므로 CSP `script-src`에 cdnjs 추가
   - ✅ 팀원이 자기 집에서 로그인해 볼 수 있음, Tailscale 밖에서는 안 보임
 - [ ] **7. 구글 로그인 추가**
   - 구글 OAuth(authlib) 또는 Firebase Auth 토큰 검사 → 결과 이메일 → 2블록 허용 목록·세션 그대로

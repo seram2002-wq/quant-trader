@@ -13,7 +13,7 @@ from tools import auth, personal, personal_api
 class Api(unittest.TestCase):
     def setUp(self):
         self.c = TestClient(personal_api.app)
-        p = mock.patch.object(auth, 'session_user', return_value='me@example.com')   # 로그인한 셈 (로그인 자체는 test_auth)
+        p = mock.patch.object(auth, 'session', return_value=('me@example.com', 'owner'))   # 로그인한 셈 (로그인 자체는 test_auth)
         p.start()
         self.addCleanup(p.stop)
 

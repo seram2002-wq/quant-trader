@@ -269,16 +269,18 @@ def team_data(name):
     return [{k: (v if v != '' else None) for k, v in r.items()} for r in t.to_dict('records')]
 
 
-def store_rows(path):
-    s = json.loads(STORE.read_text(encoding='utf-8')) if STORE.exists() else {}
+def store_rows(path, store=None):
+    store = store or STORE
+    s = json.loads(store.read_text(encoding='utf-8')) if store.exists() else {}
     return [{**v, 'id': k} for k, v in s.get(path, {}).items()]
 
 
-def store_set(doc, data):
-    s = json.loads(STORE.read_text(encoding='utf-8')) if STORE.exists() else {}
+def store_set(doc, data, store=None):
+    store = store or STORE                           # tools/personal_api.py(VM)는 쓰기 되는 자기 data/에
+    s = json.loads(store.read_text(encoding='utf-8')) if store.exists() else {}
     path, name = doc.rsplit('/', 1)
     s.setdefault(path, {})[name] = data
-    STORE.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding='utf-8')
+    store.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
 class Handler(BaseHTTPRequestHandler):

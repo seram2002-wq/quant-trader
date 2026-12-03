@@ -4,6 +4,8 @@ DB 파일 data/auth/auth.db (깃에 안 올라감). 표는 아래 SCHEMA.
 비밀번호 원문도, 세션·재설정 토큰 원문도 저장하지 않는다 (토큰은 sha256만) → DB 파일이 새도 바로 쓸 수 있는 값이 없다.
 잠금: 15분 안에, 마지막 로그인 성공·비밀번호 변경 뒤로 실패가 5번이면 잠금. logins 기록에서 계산하므로 서버를 다시 켜도 유지된다.
 예전 users.json(2블록)이 있으면 DB를 처음 만들 때 계정을 옮긴다.
+역할 (6블록): owner는 모든 화면, team은 팀 전광판(/team)만. 새 계정은 team. role 칸이 없던 예전 DB의 계정은 owner로 옮긴다
+(그때는 주인 혼자였으므로).
 
     sqlite3 data/auth/auth.db      (VM: sudo apt install sqlite3) 에서 직접 쿼리해 볼 수 있다
 """
@@ -26,6 +28,8 @@ MIN_LENGTH = 10
 SESSION_DAYS = 7
 MAX_FAILS, LOCK_SECONDS = 5, 15 * 60         # 15분 안에 5번 틀리면 15분 잠금
 RESET_MINUTES = 30
+INVITE_DAYS = 3                               # 초대 링크는 팀원이 늦게 볼 수 있어서 길게
+ROLES = ('owner', 'team')
 
 now = time.time                               # 테스트에서 시간을 바꿔 끼운다
 
@@ -33,7 +37,8 @@ SCHEMA = '''
 CREATE TABLE IF NOT EXISTS users (
     email   TEXT PRIMARY KEY,
     hash    TEXT NOT NULL,
-    created TEXT NOT NULL
+    created TEXT NOT NULL,
+    role    TEXT NOT NULL DEFAULT 'team' CHECK (role IN ('owner', 'team'))
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -108,11 +113,16 @@ def db(path=None):
     try:
         con.execute('PRAGMA foreign_keys = ON')               # SQLite는 연결마다 켜야 ON DELETE CASCADE가 동작
         con.executescript(SCHEMA)
+        if 'role' not in [r[1] for r in con.execute('PRAGMA table_info(users)')]:    # 4.5블록 DB → 역할 칸 추가
+            with con:
+                con.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'team' CHECK (role IN ('owner', 'team'))")
+                con.execute("UPDATE users SET role = 'owner'")
         old = path.with_name('users.json')
         if new and old.exists():
             with con:
                 for e, u in json.loads(old.read_text(encoding='utf-8')).get('users', {}).items():
-                    con.execute('INSERT OR IGNORE INTO users VALUES (?, ?, ?)', (e, u['hash'], u['created']))
+                    con.execute("INSERT OR IGNORE INTO users (email, hash, created, role) VALUES (?, ?, ?, 'owner')",
+                                (e, u['hash'], u['created']))
         with con:
             yield con
     finally:
@@ -124,16 +134,25 @@ def _log(c, email, event, ip=None):
 
 
 # ------------------------------------------------------------ 계정
-def set_password(email, password, path=None):
-    """계정을 만들거나 비밀번호를 바꾼다. 그 사람의 세션·재설정 토큰은 지우고, 잠금도 풀린다 ('password' 기록)"""
+def check_role(role):
+    if role not in ROLES:
+        raise AuthError(f'역할은 {"·".join(ROLES)} 중 하나입니다')
+
+
+def set_password(email, password, path=None, role=None):
+    """계정을 만들거나 비밀번호를 바꾼다. 그 사람의 세션·재설정 토큰은 지우고, 잠금도 풀린다 ('password' 기록)
+    role을 안 주면 새 계정은 team, 있던 계정은 역할 그대로"""
     email = normalize(email)
     if '@' not in email:
         raise AuthError('이메일 형식이 아닙니다')
     check_strength(password)
+    if role is not None:
+        check_role(role)
     h = hash_password(password)
     with db(path) as c:
-        c.execute('INSERT INTO users VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET hash = excluded.hash',
-                  (email, h, datetime.now().isoformat(timespec='seconds')))
+        c.execute('INSERT INTO users (email, hash, created, role) VALUES (?, ?, ?, ?) '
+                  'ON CONFLICT(email) DO UPDATE SET hash = excluded.hash, role = COALESCE(?, role)',
+                  (email, h, datetime.now().isoformat(timespec='seconds'), role or 'team', role))
         c.execute('DELETE FROM sessions WHERE email = ?', (email,))
         c.execute('DELETE FROM resets WHERE email = ?', (email,))
         _log(c, email, 'password')
@@ -144,10 +163,17 @@ def remove_user(email, path=None):
         c.execute('DELETE FROM users WHERE email = ?', (normalize(email),))    # 세션·재설정 토큰은 CASCADE로 같이
 
 
-def users(path=None):
-    """[(이메일, 만든 날)]"""
+def set_role(email, role, path=None):
+    """역할 바꾸기. 바로 다음 요청부터 적용 (세션마다 users에서 읽으므로). 없는 계정이면 False"""
+    check_role(role)
     with db(path) as c:
-        return c.execute('SELECT email, created FROM users ORDER BY email').fetchall()
+        return c.execute('UPDATE users SET role = ? WHERE email = ?', (role, normalize(email))).rowcount == 1
+
+
+def users(path=None):
+    """[(이메일, 만든 날, 역할)]"""
+    with db(path) as c:
+        return c.execute('SELECT email, created, role FROM users ORDER BY email').fetchall()
 
 
 # ------------------------------------------------------------ 로그인 · 잠금
@@ -184,14 +210,19 @@ def login(email, password, path=None, ip=None):
     return token
 
 
-def session_user(token, path=None):
-    """쿠키의 토큰 → 이메일 (없거나 만료면 None)"""
+def session(token, path=None):
+    """쿠키의 토큰 → (이메일, 역할) (없거나 만료면 None)"""
     if not token:
         return None
     with db(path) as c:
-        row = c.execute('SELECT email FROM sessions WHERE token_hash = ? AND expires > ?',
-                        (_digest(token), now())).fetchone()
-    return row[0] if row else None
+        return c.execute('SELECT s.email, u.role FROM sessions s JOIN users u USING (email) '
+                         'WHERE s.token_hash = ? AND s.expires > ?', (_digest(token), now())).fetchone()
+
+
+def session_user(token, path=None):
+    """쿠키의 토큰 → 이메일 (없거나 만료면 None)"""
+    s = session(token, path)
+    return s[0] if s else None
 
 
 def logout(token, path=None):
@@ -200,7 +231,7 @@ def logout(token, path=None):
 
 
 # ------------------------------------------------------------ 비밀번호 재설정
-def issue_reset(email, path=None):
+def issue_reset(email, path=None, minutes=RESET_MINUTES):
     """재설정 토큰 원문 (등록된 이메일이 아니면 None). 새로 만들면 그 사람의 예전 토큰은 무효"""
     email = normalize(email)
     with db(path) as c:
@@ -208,8 +239,17 @@ def issue_reset(email, path=None):
             return None
         c.execute('DELETE FROM resets WHERE email = ? OR expires <= ?', (email, now()))
         token = secrets.token_urlsafe(32)
-        c.execute('INSERT INTO resets VALUES (?, ?, ?)', (_digest(token), email, now() + RESET_MINUTES * 60))
+        c.execute('INSERT INTO resets VALUES (?, ?, ?)', (_digest(token), email, now() + minutes * 60))
     return token
+
+
+def invite(email, path=None):
+    """team 계정을 만들고 초대 토큰 (INVITE_DAYS일, 한 번). 처음 비밀번호는 아무도 모르는 무작위 값 → 링크로만 정한다"""
+    email = normalize(email)
+    if any(e == email for e, _, _ in users(path)):
+        raise AuthError('이미 있는 계정입니다 (비밀번호를 다시 정하게 하려면 reset)')
+    set_password(email, secrets.token_urlsafe(32), path, role='team')
+    return issue_reset(email, path, minutes=INVITE_DAYS * 24 * 60)
 
 
 def reset_email(token, path=None):
