@@ -1,0 +1,244 @@
+"""개인 페이지 FastAPI 판 (서버 공부 1·2블록, docs/server_plan.md). 화면·자료 함수는 tools/personal.py 것을 그대로 쓴다
+
+    python -m tools.personal_api            http://localhost:8000
+    uvicorn tools.personal_api:app --reload --port 8000   (코드를 고치면 저절로 다시 켜짐)
+    pythonw.exe로 켜면 uvicorn 로그를 쓸 곳이 없어 바로 꺼진다. 창 없이 돌리려면 python.exe를 숨김 창으로 (Start-Process -WindowStyle Hidden)
+
+기존 서버(python -m tools.personal, 8643)는 그대로 둔다 (로그인 없음, 이 PC에서만).
+
+로그인 (2블록, tools/auth.py): /login·/forgot·/reset 말고는 모두 로그인해야 열린다. 계정은 python -m tools.add_user add 이메일
+비밀번호 찾기: /forgot에서 이메일을 넣으면 재설정 링크(30분, 한 번만)를
+    .env에 SMTP_HOST·SMTP_PORT·SMTP_USER·SMTP_PASSWORD·SMTP_FROM이 있으면 메일로 보내고,
+    없으면 이 서버 창(로그)에만 찍는다 → 관리자가 직접 전해 준다. python -m tools.add_user reset 이메일 로도 만든다
+.env의 BASE_URL(예: https://xxx.ts.net)이 링크 앞부분, 없으면 요청 받은 주소. AUTH_SECURE_COOKIE=1이면 쿠키를 HTTPS 전용으로 (5블록)
+"""
+import html
+import json
+import logging
+import os
+import smtplib
+from email.message import EmailMessage
+from urllib.parse import parse_qs, quote
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+
+from tools import auth, personal
+
+load_dotenv(personal.ROOT / '.env')
+log = logging.getLogger('uvicorn.error')
+app = FastAPI(title='내 장부', docs_url='/docs')     # /docs 에서 주소 목록과 시험 화면을 볼 수 있다 (로그인 뒤)
+
+DAY = r'^\d{8}$'
+CODE = r'^[0-9A-Z]{6}$'
+COOKIE = 'session'
+PUBLIC = {'/login', '/forgot', '/reset'}            # 로그인 없이 여는 주소. 나머지(/docs, /openapi.json 포함)는 모두 막힘
+
+
+@app.middleware('http')
+async def require_login(request: Request, call_next):
+    """모든 요청을 한 곳에서 검사 (주소마다 붙이다 빠뜨리는 일이 없게)"""
+    if request.url.path not in PUBLIC:
+        user = auth.session_user(request.cookies.get(COOKIE))
+        if not user:
+            if request.method == 'GET' and request.url.path == '/':
+                return RedirectResponse('/login', 303)
+            return JSONResponse({'error': '로그인이 필요합니다'}, 401)
+        request.state.user = user
+    return await call_next(request)
+
+
+# ------------------------------------------------------------ 자료 (1블록)
+def as_json(obj):
+    """자료 함수 결과를 JSON으로. 기존 서버처럼 json.dumps를 쓴다 (날짜·NaN 같은 값도 default=str로 글자로)"""
+    return Response(json.dumps(obj, ensure_ascii=False, default=str), media_type='application/json; charset=utf-8')
+
+
+@app.get('/', include_in_schema=False)
+def page():
+    return FileResponse(personal.PAGE, media_type='text/html; charset=utf-8')
+
+
+@app.get('/data')
+def data(day: str | None = Query(None, pattern=DAY, description='YYYYMMDD, 비우면 가장 최근 날')):
+    """그날 장부별 성적·매매, v3 후보"""
+    return as_json(personal.data(day))
+
+
+@app.get('/history')
+def history():
+    """매수·매도를 짝지은 거래 내역과 장부별 통계"""
+    return as_json(personal.history())
+
+
+@app.get('/watch')
+def watch():
+    """관심 종목"""
+    return as_json(personal.watchlist())
+
+
+@app.get('/reports')
+def reports():
+    """운영 보고서 (버전 표, 주간 일지)"""
+    return as_json(personal.reports())
+
+
+@app.get('/bars')
+def bars(code: str = Query(..., pattern=CODE), start: str = Query(..., alias='from', pattern=DAY),
+         end: str = Query(..., alias='to', pattern=DAY)):
+    """거래 차트용 분봉: 산 날 ~ 판 날"""
+    return as_json(personal.trade_bars(code, start, end))
+
+
+@app.get('/me')
+def me(request: Request):
+    """로그인한 이메일 (화면 위쪽 표시용)"""
+    return {'email': request.state.user}
+
+
+# ------------------------------------------------------------ 로그인 화면 (2블록)
+STYLE = '''body{font-family:system-ui,sans-serif;background:#f6f7f9;color:#1d2330;margin:0;display:grid;place-items:center;min-height:100vh}
+form,.box{background:#fff;padding:28px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);width:min(340px,calc(100vw - 32px));box-sizing:border-box}
+h1{font-size:20px;margin:0 0 16px}label{display:block;font-size:13px;margin:12px 0 4px}
+input{width:100%;padding:10px;border:1px solid #c9ced8;border-radius:8px;font-size:15px;box-sizing:border-box}
+button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#2a78d6;color:#fff;font-size:15px;cursor:pointer}
+.msg{font-size:13px;margin:10px 0 0;color:#c0392b}.ok{color:#1b7a4a}a{font-size:13px;color:#2a78d6}p{font-size:14px}
+@media (prefers-color-scheme:dark){body{background:#14171c;color:#e6e8ec}form,.box{background:#1d2128}
+input{background:#14171c;color:#e6e8ec;border-color:#3a404b}a{color:#5a9cf0}}'''
+
+
+def screen(title, body, status=200):
+    """로그인·찾기·재설정 화면의 틀. body에 넣는 값은 부르는 쪽에서 html.escape"""
+    return HTMLResponse('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
+                        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                        f'<title>{title} · 내 장부</title><style>{STYLE}</style></head><body>{body}</body></html>', status)
+
+
+def message(msg, ok=False):
+    return f'<p class="msg{" ok" if ok else ""}" role="alert">{html.escape(msg)}</p>' if msg else ''
+
+
+async def form(request):
+    """application/x-www-form-urlencoded 본문 → dict (python-multipart 없이)"""
+    q = parse_qs((await request.body()).decode('utf-8'), keep_blank_values=True)
+    return {k: v[0] for k, v in q.items()}
+
+
+def login_screen(msg='', email='', status=200, ok=False):
+    return screen('로그인', f'''<form method="post" action="/login"><h1>내 장부 로그인</h1>
+<label for="email">이메일</label>
+<input id="email" name="email" type="email" autocomplete="username" required value="{html.escape(email)}">
+<label for="pw">비밀번호</label><input id="pw" name="password" type="password" autocomplete="current-password" required>
+{message(msg, ok)}<button>로그인</button><p><a href="/forgot">비밀번호를 잊었어요</a></p></form>''', status)
+
+
+@app.get('/login', include_in_schema=False)
+def login_page(request: Request):
+    if auth.session_user(request.cookies.get(COOKIE)):
+        return RedirectResponse('/', 303)
+    done = request.query_params.get('reset')
+    return login_screen('비밀번호를 바꿨습니다. 새 비밀번호로 로그인하세요' if done else '', ok=True)
+
+
+@app.post('/login', include_in_schema=False)
+async def login(request: Request):
+    f = await form(request)
+    try:
+        token = auth.login(f.get('email', ''), f.get('password', ''))
+    except auth.AuthError as ex:
+        log.info('로그인 실패 : %s (%s)', auth.normalize(f.get('email')), request.client.host if request.client else '-')
+        return login_screen(str(ex), f.get('email', ''), 401)
+    r = RedirectResponse('/', 303)
+    r.set_cookie(COOKIE, token, max_age=auth.SESSION_DAYS * 86400, httponly=True, samesite='lax',
+                 secure=os.getenv('AUTH_SECURE_COOKIE') == '1')
+    return r
+
+
+@app.post('/logout', include_in_schema=False)
+def logout(request: Request):
+    auth.logout(request.cookies.get(COOKIE))
+    r = RedirectResponse('/login', 303)
+    r.delete_cookie(COOKIE)
+    return r
+
+
+# ------------------------------------------------------------ 비밀번호 찾기
+@app.get('/forgot', include_in_schema=False)
+def forgot_page():
+    return screen('비밀번호 찾기', f'''<form method="post" action="/forgot"><h1>비밀번호 찾기</h1>
+<p>등록한 이메일을 넣으면 비밀번호를 다시 정하는 링크({auth.RESET_MINUTES}분 동안, 한 번만)를 보냅니다.</p>
+<label for="email">이메일</label><input id="email" name="email" type="email" autocomplete="username" required>
+<button>링크 보내기</button><p><a href="/login">로그인으로</a></p></form>''')
+
+
+def send_reset(email, link):
+    """메일 설정이 있으면 메일로, 없으면 서버 로그에 (관리자가 전달). 실패해도 화면에는 같은 안내"""
+    host = os.getenv('SMTP_HOST')
+    if not host:
+        log.warning('비밀번호 재설정 링크 (메일 설정 없음, 직접 전해 주세요) : %s → %s', email, link)
+        return
+    m = EmailMessage()
+    m['Subject'], m['From'], m['To'] = '[내 장부] 비밀번호 재설정', os.getenv('SMTP_FROM') or os.getenv('SMTP_USER'), email
+    m.set_content(f'아래 링크에서 비밀번호를 다시 정하세요 ({auth.RESET_MINUTES}분 동안, 한 번만).\n\n{link}\n\n'
+                  '직접 요청하지 않았다면 이 메일은 무시하세요. 비밀번호는 바뀌지 않습니다.')
+    try:
+        with smtplib.SMTP(host, int(os.getenv('SMTP_PORT') or 587), timeout=20) as s:
+            s.starttls()
+            if os.getenv('SMTP_USER'):
+                s.login(os.getenv('SMTP_USER'), os.getenv('SMTP_PASSWORD', ''))
+            s.send_message(m)
+    except (OSError, smtplib.SMTPException) as ex:
+        log.error('재설정 메일 보내기 실패 : %s (%s)', email, ex)
+
+
+@app.post('/forgot', include_in_schema=False)
+async def forgot(request: Request):
+    email = auth.normalize((await form(request)).get('email'))
+    token = auth.issue_reset(email)
+    if token:
+        base = (os.getenv('BASE_URL') or str(request.base_url)).rstrip('/')
+        send_reset(email, f'{base}/reset?token={quote(token)}')
+    # 등록 여부와 상관없이 같은 안내 (이 화면으로 가입된 이메일을 알아내지 못하게)
+    return screen('비밀번호 찾기', '''<div class="box"><h1>확인해 주세요</h1>
+<p>등록된 이메일이면 비밀번호 재설정 링크를 보냈습니다. 메일이 안 오면 관리자에게 물어보세요.</p>
+<p><a href="/login">로그인으로</a></p></div>''')
+
+
+def reset_screen(token, msg='', status=200):
+    return screen('비밀번호 재설정', f'''<form method="post" action="/reset"><h1>새 비밀번호</h1>
+<input type="hidden" name="token" value="{html.escape(token)}">
+<label for="pw">새 비밀번호 ({auth.MIN_LENGTH}자 이상)</label>
+<input id="pw" name="password" type="password" autocomplete="new-password" required minlength="{auth.MIN_LENGTH}">
+<label for="pw2">한 번 더</label><input id="pw2" name="password2" type="password" autocomplete="new-password" required>
+{message(msg)}<button>바꾸기</button></form>''', status)
+
+
+def dead_link():
+    return screen('비밀번호 재설정', '''<div class="box"><h1>링크가 만료됐습니다</h1>
+<p>재설정 링크가 없거나 시간이 지났거나 이미 쓰였습니다.</p><p><a href="/forgot">비밀번호 찾기 다시 하기</a></p></div>''', 400)
+
+
+@app.get('/reset', include_in_schema=False)
+def reset_page(token: str = ''):
+    return reset_screen(token) if auth.reset_email(token) else dead_link()
+
+
+@app.post('/reset', include_in_schema=False)
+async def reset(request: Request):
+    f = await form(request)
+    token = f.get('token', '')
+    if not auth.reset_email(token):
+        return dead_link()
+    if f.get('password') != f.get('password2'):
+        return reset_screen(token, '두 비밀번호가 다릅니다', 400)
+    try:
+        auth.use_reset(token, f.get('password', ''))
+    except auth.AuthError as ex:
+        return reset_screen(token, str(ex), 400)
+    return RedirectResponse('/login?reset=1', 303)
+
+
+if __name__ == '__main__':
+    import uvicorn
+    uvicorn.run(app, host='127.0.0.1', port=int(os.getenv('PERSONAL_API_PORT') or 8000))

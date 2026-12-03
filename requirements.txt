@@ -7,3 +7,7 @@ pyarrow
 pykrx
 yfinance
 quantstats
+# 개인 페이지 FastAPI 판 (docs/server_plan.md), httpx는 테스트용
+fastapi
+uvicorn
+httpx

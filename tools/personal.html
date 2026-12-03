@@ -65,7 +65,8 @@ tr.trow:focus-visible{outline:2px solid var(--down);outline-offset:-2px}
 <header>
   <h1>내 장부</h1>
   <select id="day" aria-label="날짜"></select>
-  <span class="sub">평가액은 매입가 기준 · 실시간 잔고는 슬랙 잔고판</span>
+  <span class="sub">평가액은 마지막 장 마감 종가 기준 · 장중 실시간은 슬랙 잔고판</span>
+  <form id="logout" method="post" action="/logout" hidden style="margin-left:auto"><span class="sub" id="me"></span> <button>로그아웃</button></form>
 </header>
 <nav role="tablist">
   <button role="tab" data-tab="dash" aria-selected="true">대시보드</button>
@@ -148,7 +149,14 @@ const dd = d => d ? `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}` : '';
 const $ = id => document.getElementById(id);
 const kpi = (label, value, note = '', c = '') => `<div class="card"><div class="sub">${label}</div><div class="big ${c}">${value}</div><div class="sub">${note}</div></div>`;
 const table = (head, rows, empty) => rows.length ? `<table><tr>${head.map(h => `<th class="${h.endsWith('#') ? 'n' : ''}">${h.replace(/#$/, '')}</th>`).join('')}</tr>${rows.join('')}</table>` : `<div class="empty">${empty}</div>`;
-const getJSON = async url => (await fetch(url)).json();
+const getJSON = async url => {
+  const r = await fetch(url);
+  if (r.status === 401) { location.href = '/login'; throw new Error('로그인 필요'); }   // 세션이 끝나면 로그인 화면으로 (FastAPI 판)
+  return r.json();
+};
+fetch('/me').then(r => r.ok ? r.json() : null).then(m => {      // 로그인 있는 서버에서만 로그아웃 버튼 (기존 8643 서버엔 /me 없음)
+  if (m && m.email) { $('me').textContent = m.email; $('logout').hidden = false; }
+}).catch(() => {});
 const loaded = {};
 let histP = null;
 const getHistory = () => (histP = histP || getJSON('/history'));
@@ -345,9 +353,12 @@ async function loadDay(day) {
     </div>`).join('');
   drawCurves(d.books, (await getHistory()).trades);
 
-  $('holdings').innerHTML = table(['장부', '종목', '수량#', '매입가#', '매입 금액#', '산 시각'],
-    held.map(p => `<tr><td>${esc(p.label)}</td><td>${esc(p.name)} <span class="sub">${esc(p.code)}</span></td>
-      <td class="n">${p.qty}</td><td class="n">${won(p.avg_price)}</td><td class="n">${won(p.qty * p.avg_price)}</td><td>${esc(p.since.slice(0, 16))}</td></tr>`),
+  $('holdings').innerHTML = table(['장부', '종목', '수량#', '매입가#', '종가#', '평가손익#', '산 시각'],
+    held.map(p => { const g = p.qty * (p.price - p.avg_price);
+      return `<tr><td>${esc(p.label)}</td><td>${esc(p.name)} <span class="sub">${esc(p.code)}</span></td>
+      <td class="n">${p.qty}</td><td class="n">${won(p.avg_price)}</td>
+      <td class="n">${won(p.price)}${p.price_day ? ` <span class="sub">${p.price_day.slice(4, 6)}-${p.price_day.slice(6)}</span>` : ' <span class="sub">매입가</span>'}</td>
+      <td class="n ${cls(g)}">${won(g)} <span class="sub">${pct(p.price / p.avg_price - 1)}</span></td><td>${esc(p.since.slice(0, 16))}</td></tr>`; }),
     '보유 종목 없음');
 
   const rows = d.books.flatMap(b => b.trades.map(t => ({...t, label: b.label}))).sort((a, b) => a.hhmm.localeCompare(b.hhmm));

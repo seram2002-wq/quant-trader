@@ -47,7 +47,7 @@ class Personal(unittest.TestCase):
         self.assertEqual(d['day'], '20261127')
         self.assertEqual(d['days'], ['20261127', '20261126'])
         b = d['books'][0]
-        self.assertEqual(b['equity'], 10_000_000)            # 현금 900만 + 4주 × 25만
+        self.assertEqual(b['equity'], 10_000_000)            # 분봉 없으면 매입가: 현금 900만 + 4주 × 25만
         self.assertEqual((b['closed'], b['wins'], b['realized'], b['day_realized']), (2, 1, -300, -500))
         self.assertEqual([t['side'] for t in b['trades']], ['BUY', 'SELL'])
         self.assertEqual(b['desc'], '기본 규칙')
@@ -82,14 +82,23 @@ class Personal(unittest.TestCase):
         for day in ('20261127', '20261130'):
             d = self.tmp / 'minute' / day
             d.mkdir(parents=True)
-            (d / '069500.csv').write_text('date,time,open,high,low,close,volume,value\n' + ''.join(
+            (d / '999999.csv').write_text('date,time,open,high,low,close,volume,value\n' + ''.join(
                 f'{day},09{m:02d}00,100,{101 + m},{99 - m},{100 + m},1,1\n' for m in range(10)), encoding='utf-8')
-        one = personal.trade_bars('069500', '20261127', '20261127', root=self.tmp)
+        one = personal.trade_bars('999999', '20261127', '20261127', root=self.tmp)
         self.assertEqual((len(one['bars']), one['missing']), (10, []))
-        two = personal.trade_bars('069500', '20261127', '20261201', root=self.tmp)
+        two = personal.trade_bars('999999', '20261127', '20261201', root=self.tmp)
         self.assertEqual(two['missing'], ['20261201'])                     # 오늘 분봉은 장 마감 뒤에 생김
         self.assertEqual(len(two['bars']), 4)                              # 이틀 × 5분봉 2개
         self.assertEqual(two['bars'][0], {'day': '20261127', 'hhmm': '0900', 'close': 104.0, 'high': 105.0, 'low': 95.0})
+
+    def test_holdings_valued_at_last_saved_close(self):
+        d = self.tmp / 'minute' / '20261127'
+        d.mkdir(parents=True)
+        (d / '005380.csv').write_text('date,time,open,high,low,close,volume,value\n'
+                                      '20261127,152900,1,1,1,240000,1,1\n20261127,153000,1,1,1,260000,1,1\n', encoding='utf-8')
+        b = personal.data(root=self.tmp, strategies=self.specs, doc=self.doc)['books'][0]
+        self.assertEqual(b['equity'], 9_000_000 + 4 * 260_000)
+        self.assertEqual((b['positions'][0]['price'], b['positions'][0]['price_day']), (260_000, '20261127'))
 
     def test_other_day_has_no_candidates(self):
         d = personal.data('20261126', root=self.tmp, strategies=self.specs, doc=self.doc)

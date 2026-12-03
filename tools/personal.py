@@ -4,8 +4,9 @@
 
 자료는 data/<장부>/의 trades.csv·state.json, v3 후보는 data/paper_close_reversal_v3/decisions/YYYYMMDD.csv.
 장부 설명은 docs/strategy_versions.md 표의 '바꾼 것' 칸을 그대로 쓴다 (설명을 한 곳에서만 고치게).
-평가액은 매입가 기준 (현금 + 보유 수량 × 매입가). 실시간 시세는 슬랙 잔고판에서 본다.
+평가액은 보유 종목의 마지막 저장 분봉 종가 기준 (장 마감 뒤 run.py가 저장). 분봉이 없으면 매입가. 장중 실시간은 슬랙 잔고판.
 """
+import importlib
 import json
 import os
 import re
@@ -23,10 +24,16 @@ import config                                        # noqa: E402
 from tools.dashboard import bars, trades             # noqa: E402
 from tools.team_export import books as list_books    # noqa: E402
 
-DATA = ROOT / 'data'
+DATA = Path(os.getenv('QT_DATA') or ROOT / 'data')     # VM에서는 윈도우 data 폴더를 읽기 전용 공유 폴더로 (서버 공부 3블록)
+RESULTS = Path(os.getenv('QT_RESULTS') or ROOT / 'results')
 DOC = ROOT / 'docs' / 'strategy_versions.md'
 PAGE = Path(__file__).with_name('personal.html')
 V3 = 'paper_close_reversal_v3'
+
+
+def live_strategies():
+    """config.STRATEGIES를 매번 다시 읽는다 (서버를 켜 둔 채 config에 장부를 넣어도 보이게)"""
+    return importlib.reload(config).STRATEGIES
 
 
 def descriptions(doc=DOC):
@@ -39,6 +46,17 @@ def descriptions(doc=DOC):
     return out
 
 
+def last_close(code, root=DATA):
+    """(종가, 날짜) 가장 최근에 저장된 분봉의 마지막 종가. 없으면 (None, '')"""
+    for d in sorted((p for p in (root / 'minute').glob('2*') if p.is_dir()), reverse=True):
+        f = d / f'{code}.csv'
+        if f.exists():
+            close = pd.read_csv(f, usecols=['close'])['close']
+            if len(close):
+                return float(close.iloc[-1]), d.name
+    return None, ''
+
+
 def book_data(book, label, account, capital, day, root=DATA, desc=''):
     t = trades(book, root)
     sells = t[t['side'] == 'SELL']
@@ -48,7 +66,10 @@ def book_data(book, label, account, capital, day, root=DATA, desc=''):
     cash = state.get('cash', capital)
     pos = [{'code': c, 'name': p.get('name', c), 'qty': p['qty'], 'avg_price': p['avg_price'],
             'since': p.get('time', '')} for c, p in state.get('positions', {}).items()]
-    equity = cash + sum(p['qty'] * p['avg_price'] for p in pos)
+    for p in pos:
+        close, on = last_close(p['code'], root)
+        p['price'], p['price_day'] = (close, on) if close else (p['avg_price'], '')
+    equity = cash + sum(p['qty'] * p['price'] for p in pos)
     today = t[t['day'] == day]
     day_profit = pd.to_numeric(today.loc[today['side'] == 'SELL', 'profit'], errors='coerce').fillna(0)
     return {
@@ -91,7 +112,7 @@ def gpt_calls(day, root=DATA):
 
 
 def data(day=None, root=DATA, strategies=None, doc=DOC):
-    bs = list_books(strategies or config.STRATEGIES)
+    bs = list_books(strategies or live_strategies())
     days = sorted({d for b in bs for d in trades(b['book'], root)['day']}
                   | {p.stem for p in (root / 'gpt').glob('*.jsonl')}, reverse=True)
     day = day or (days[0] if days else '')
@@ -153,7 +174,7 @@ def history(root=DATA, strategies=None):
     """거래 내역 탭: 장부별 요약 + 짝지은 거래 (GPT 근거 전문 포함) + 매도 사유별 성적(인사이트 탭)"""
     g = gpt_index(root)
     books, all_rows = [], []
-    for b in list_books(strategies or config.STRATEGIES):
+    for b in list_books(strategies or live_strategies()):
         rows = paired(b['book'], root)
         for r in rows:
             r['book'], r['label'] = b['book'], b['label']
@@ -170,7 +191,7 @@ def history(root=DATA, strategies=None):
 def watchlist(root=DATA, strategies=None, days=7):
     """관심 종목 탭: 재진입 감시(급등주 v3), 최근 GPT가 거른 종목, 가장 최근 v3(장 마감 반전) 후보"""
     watches = []
-    for b in list_books(strategies or config.STRATEGIES):
+    for b in list_books(strategies or live_strategies()):
         p = root / b['book'] / 'reentry.json'
         if p.exists():
             for w in json.loads(p.read_text(encoding='utf-8'))['watches']:
@@ -196,7 +217,7 @@ def reports(root=DATA, strategies=None, doc=DOC):
             rows.append({'strategy': cells[0], 'version': cells[1], 'book': book, 'account': cells[3],
                          'change': cells[4], 'start': cells[5], 'judge': cells[6],
                          'closed': int((t['side'] == 'SELL').sum()), 'first': t['day'].min() if len(t) else ''})
-    journal, summary = ROOT / 'results' / 'journal.md', ROOT / 'docs' / 'backtest_summary.md'
+    journal, summary = RESULTS / 'journal.md', ROOT / 'docs' / 'backtest_summary.md'
     return {'versions': rows, 'journal': journal.read_text(encoding='utf-8') if journal.exists() else '',
             'backtests': [l[3:] for l in summary.read_text(encoding='utf-8').splitlines() if l.startswith('## ')]
             if summary.exists() else []}
