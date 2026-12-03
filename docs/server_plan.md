@@ -23,16 +23,16 @@
   - `/login`, `/logout`, 서명된 세션 쿠키 (`HttpOnly`, `SameSite=Lax`), 로그인 안 하면 모든 페이지 막힘
   - 5번 틀리면 잠시 잠금, 관리자용 계정 추가 스크립트 (비밀번호는 화면에 안 보이게)
   - ✅ 맞는/틀린 비번·잠금·쿠키 없는 접근 테스트 통과, 파일에 비밀번호 원문 없음
-- [ ] **3. 우분투 VM 기초 + 옮기기**
+- [x] **3. 우분투 VM 기초 + 옮기기** — 12-03 완료: 공유 폴더 `qt_data`·`qt_results`(읽기 전용, /mnt), VM `.env`는 `QT_DATA`·`QT_RESULTS`만, 포트 포워딩 윈도우 8650 → VM 8000, SSH 2225 → 22(2222는 윈도우 예약 포트), 키 로그인만 (`sshd_config.d/10-no-password.conf`)
   - 사용자·권한, `apt`, SSH 키 로그인 (비밀번호 로그인 끄기)
   - 코드는 VM에서 `git clone`, 장부는 `data/` 폴더만 공유 폴더(읽기 전용) → `.env`가 VM에 안 들어감 (data 경로를 환경 변수로)
   - VM 가상환경, `uvicorn --host 0.0.0.0`, 포트 포워딩 (윈도우 8650 → VM 8000)
   - ✅ 윈도우 브라우저 `localhost:8650`에 로그인 화면, 매매 기록이 쌓이면 VM 화면에도 보임
-- [ ] **4. 서버답게 돌리기**
+- [x] **4. 서버답게 돌리기** — 12-03 완료: `personal-api.service`(study 사용자, on-failure 재시작, ProtectSystem=strict·ProtectHome=read-only, data만 쓰기), ufw 22·8000 (5블록에서 8000 → 80·443)
   - `systemd` 서비스 (자동 시작, 죽으면 재시작), `journalctl` 로그, 로그인 실패 기록
   - `ufw`: 22, 80, 443만
   - ✅ VM 재부팅해도 서버가 저절로 뜸, 열린 포트가 계획한 것뿐
-- [ ] **4.5 SQLite로 로그인 자료 (반 블록)**
+- [ ] **4.5 SQLite로 로그인 자료 (반 블록)** — 코드 12-03: `data/auth/auth.db`, 세션 토큰도 sha256만, 잠금은 logins 기록에서 계산, users.json은 처음 한 번 옮김
   - 표 설계: 계정, 세션, 재설정 토큰(sha256), 로그인 기록(시각·이메일·IP·성공 여부)
   - `tools/auth.py` 안쪽 저장만 `sqlite3`로 교체 (주소·화면은 그대로), `users.json` 옮기기
   - 매매 장부(CSV)와 run.py는 그대로

@@ -1,4 +1,4 @@
-"""로그인 (서버 공부 2블록): 해시·잠금·세션·비밀번호 재설정, 그리고 FastAPI 주소가 로그인 없이는 막히는지
+"""로그인 (서버 공부 2·4.5블록): 해시·잠금·세션·비밀번호 재설정(SQLite), 그리고 FastAPI 주소가 로그인 없이는 막히는지
 
     python -m unittest tests.test_auth
 """
@@ -19,10 +19,8 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.t = 1_000_000.0
-        patches = [mock.patch.object(auth, 'USERS', self.dir / 'users.json'),
-                   mock.patch.object(auth, 'now', lambda: self.t),
-                   mock.patch.dict(auth._sessions, clear=True),
-                   mock.patch.dict(auth._fails, clear=True)]
+        patches = [mock.patch.object(auth, 'DB', self.dir / 'auth.db'),
+                   mock.patch.object(auth, 'now', lambda: self.t)]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -37,7 +35,7 @@ class Auth(Base):
         self.assertFalse(auth.verify_password(PW + 'x', h))
         self.assertNotEqual(h, auth.hash_password(PW))                 # 사람마다·매번 다른 salt
         self.assertFalse(auth.verify_password(PW, 'garbage'))
-        self.assertNotIn(PW, auth.USERS.read_text(encoding='utf-8'))
+        self.assertNotIn(PW.encode(), auth.DB.read_bytes())
 
     def test_short_password_and_bad_email_rejected(self):
         with self.assertRaises(auth.AuthError):
@@ -76,7 +74,7 @@ class Auth(Base):
     def test_reset_is_single_use_expires_and_drops_sessions(self):
         tok = auth.login(EMAIL, PW)
         r = auth.issue_reset(EMAIL)
-        self.assertNotIn(r, auth.USERS.read_text(encoding='utf-8'))    # 토큰 원문은 저장 안 함
+        self.assertNotIn(r.encode(), auth.DB.read_bytes())          # 토큰 원문은 저장 안 함
         self.assertEqual(auth.reset_email(r), EMAIL)
         auth.use_reset(r, 'brand new password')
         self.assertIsNone(auth.session_user(tok))                      # 예전 세션은 끊김
@@ -88,6 +86,35 @@ class Auth(Base):
         self.t += auth.RESET_MINUTES * 60 + 1
         self.assertIsNone(auth.reset_email(new))
         self.assertIsNone(auth.issue_reset('nobody@example.com'))
+
+    def test_session_token_not_stored_and_removed_user_loses_session(self):
+        tok = auth.login(EMAIL, PW)
+        self.assertNotIn(tok.encode(), auth.DB.read_bytes())
+        auth.remove_user(EMAIL)
+        self.assertIsNone(auth.session_user(tok))                      # CASCADE로 세션도 같이 지워짐
+        self.assertEqual(auth.users(), [])
+
+    def test_every_attempt_is_logged_and_password_change_unlocks(self):
+        for _ in range(auth.MAX_FAILS):
+            with self.assertRaises(auth.AuthError):
+                auth.login(EMAIL, 'wrong password', ip='1.2.3.4')
+        with self.assertRaises(auth.AuthError):
+            auth.login(EMAIL, PW, ip='1.2.3.4')
+        with auth.db() as c:
+            got = c.execute("SELECT event, COUNT(*) FROM logins WHERE ip = '1.2.3.4' GROUP BY event").fetchall()
+        self.assertEqual(dict(got), {'fail': auth.MAX_FAILS, 'locked': 1})
+        auth.set_password(EMAIL, 'another password 9')                 # 관리자가 비밀번호를 바꾸면 잠금도 풀림
+        self.assertTrue(auth.login(EMAIL, 'another password 9'))
+
+    def test_old_users_json_moves_into_new_db(self):
+        import json
+        db = self.dir / 'old' / 'auth.db'
+        db.parent.mkdir()
+        h = auth.hash_password(PW)
+        (db.parent / 'users.json').write_text(json.dumps({'users': {EMAIL: {'hash': h, 'created': '2026-12-03T00:00:00'}}}),
+                                             encoding='utf-8')
+        self.assertEqual(auth.users(db), [(EMAIL, '2026-12-03T00:00:00')])
+        self.assertTrue(auth.login(EMAIL, PW, path=db))
 
 
 class Api(Base):

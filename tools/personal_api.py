@@ -145,7 +145,7 @@ def login_page(request: Request):
 async def login(request: Request):
     f = await form(request)
     try:
-        token = auth.login(f.get('email', ''), f.get('password', ''))
+        token = auth.login(f.get('email', ''), f.get('password', ''), ip=request.client.host if request.client else None)
     except auth.AuthError as ex:
         log.info('로그인 실패 : %s (%s)', auth.normalize(f.get('email')), request.client.host if request.client else '-')
         return login_screen(str(ex), f.get('email', ''), 401)

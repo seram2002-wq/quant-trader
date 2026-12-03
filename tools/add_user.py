@@ -5,7 +5,7 @@
     python -m tools.add_user list             계정 목록
     python -m tools.add_user remove 이메일    계정 지우기
 
-켜져 있는 서버의 세션은 메모리라 여기서 비밀번호를 바꿔도 이미 로그인한 사람은 서버를 다시 켤 때까지 그대로다.
+비밀번호를 바꾸거나 계정을 지우면 그 사람의 세션도 바로 끊긴다 (DB를 서버와 같이 씀, 4.5블록).
 """
 import argparse
 import getpass
@@ -25,9 +25,9 @@ def main(argv=None):
         ap.error('이메일을 적어 주세요')
 
     if a.cmd == 'list':
-        users = auth.load()['users']
-        for e, u in sorted(users.items()):
-            print(f'{e}  (만든 날 {u.get("created", "-")})')
+        users = auth.users()
+        for e, created in users:
+            print(f'{e}  (만든 날 {created})')
         print(f'{len(users)}명')
     elif a.cmd == 'add':
         pw = getpass.getpass('비밀번호: ')
@@ -37,7 +37,7 @@ def main(argv=None):
             auth.set_password(a.email, pw)
         except auth.AuthError as ex:
             sys.exit(str(ex))
-        print(f'{auth.normalize(a.email)} 저장 ({auth.USERS})')
+        print(f'{auth.normalize(a.email)} 저장 ({auth.DB})')
     elif a.cmd == 'reset':
         token = auth.issue_reset(a.email)
         if not token:
