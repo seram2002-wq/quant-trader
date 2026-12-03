@@ -10,7 +10,7 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-from tools import auth, personal, personal_api
+from tools import auth, dashboard, personal, personal_api
 
 EMAIL, PW = 'me@example.com', 'correct horse 1'
 TEAM = 'mate@example.com'
@@ -151,6 +151,17 @@ class Auth(Base):
         self.t += auth.LOCK_SECONDS + 1
         self.assertTrue(auth.login(EMAIL, PW, ip='203.0.113.9'))
 
+    def test_ipv6_counts_by_64_block(self):
+        self.assertEqual(auth.ip_group('2001:2d8:220f:cb8c:6c46:c291:796e:78cc'), '2001:2d8:220f:cb8c::/64')
+        self.assertEqual(auth.ip_group('::ffff:203.0.113.9'), '203.0.113.9')
+        self.assertIsNone(auth.ip_group('::1'))
+        for i in range(auth.IP_MAX_FAILS):                             # 끝자리만 바꿔 가며 = 매번 다른 주소
+            with self.assertRaises(auth.AuthError):
+                auth.login(f'u{i}@example.com', 'wrong password', ip=f'2001:db8:1:2::{i + 1:x}')
+        with self.assertRaisesRegex(auth.AuthError, '잠겼'):
+            auth.login(EMAIL, PW, ip='2001:db8:1:2:ffff::9')          # 같은 /64의 새 주소도 막힘
+        self.assertTrue(auth.login(EMAIL, PW, ip='2001:db8:1:3::1'))  # 옆 /64는 됨
+
     def test_invite_makes_team_account_usable_only_through_link(self):
         tok = auth.invite(' Mate@Example.com ')
         self.assertEqual(dict((e, r) for e, _, r in auth.users())[TEAM], 'team')
@@ -239,12 +250,59 @@ class Api(Base):
         self.c.post('/login', data={'email': TEAM, 'password': PW})
         store = self.dir / 'store.json'
         with mock.patch.object(personal_api, 'TEAM_STORE', store):
-            ok = self.c.post('/team/store', json={'path': 'data/team/bubbles/a1', 'data': {'text': 'hi'}})
+            ok = self.c.post('/team/store', json={'path': 'data/team/reactions/a1', 'data': {'fire': 1}})
             self.assertEqual(ok.status_code, 200)
-            self.assertEqual(self.c.get('/team/store?path=data/team/bubbles').json(), [{'text': 'hi', 'id': 'a1'}])
-            for bad in ({'path': '../x/a', 'data': {}}, {'path': 'data/team/bubbles/a1', 'data': 'str'}):
+            self.assertEqual(self.c.get('/team/store?path=data/team/reactions').json(), [{'fire': 1, 'id': 'a1'}])
+            for bad in ({'path': '../x/a', 'data': {}}, {'path': 'data/team/bubbles/a1', 'data': 'str'},
+                        {'path': 'data/users/local/watch/people/a', 'data': {}}):
                 self.assertEqual(self.c.post('/team/store', json=bad).status_code, 400)
             self.assertEqual(self.c.post('/team/store', content='{}', headers={'content-type': 'text/plain'}).status_code, 415)
+
+    def test_team_member_edits_only_own_board(self):
+        auth.set_password(TEAM, PW)
+        auth.set_person(TEAM, '동균')
+        self.c.post('/login', data={'email': TEAM, 'password': PW})
+        page = self.c.get('/team').text
+        self.assertIn('"person": "동균"', page)                       # 화면이 내 보드를 맨 앞에 둘 수 있게
+        self.assertNotIn(TEAM, page)                                   # 이메일은 화면에 안 나감
+        pid, uid = personal_api.pid, personal_api.uid(TEAM)
+        self.assertEqual(pid('동균'), 'p-64+Z6reg')                    # artifact_page.html의 btoa 결과와 같아야 함
+        store = self.dir / 'store.json'
+        post = lambda path, data: self.c.post('/team/store', json={'path': path, 'data': data}).status_code   # noqa: E731
+        with mock.patch.object(personal_api, 'TEAM_STORE', store):
+            self.assertEqual(post(f'data/team/bubbles/{pid("동균")}', {'person': '동균', 'text': 'hi'}), 200)
+            self.assertEqual(post(f'data/team/bubbles/{pid("민재")}', {'person': '민재', 'text': 'x'}), 403)
+            self.assertEqual(post(f'data/team/bubbles/{pid("민재")}', {'person': '동균', 'text': 'x'}), 403)   # 이름만 바꿔 끼우기
+            self.assertEqual(post(f'data/team/strategy/{pid("동균|v1")}', {'person': '동균', 'book': 'v1'}), 200)
+            self.assertEqual(post(f'data/team/strategy/{pid("민재|v1")}', {'person': '민재', 'book': 'v1'}), 403)
+            self.assertEqual(post(f'data/team/reactions/{pid("민재")}', {'person': '민재', 'fire': 1}), 200)   # 리액션은 누구나
+            self.assertEqual(post(f'data/users/{uid}/watch/people/{pid("민재")}', {'person': '민재', 'on': True}), 200)
+            other = personal_api.uid(EMAIL)
+            self.assertEqual(post(f'data/users/{other}/watch/people/{pid("민재")}', {'person': '민재', 'on': True}), 403)
+            self.assertEqual(self.c.get(f'/team/store?path=data/users/{other}/watch/people').status_code, 403)
+            self.assertEqual(len(self.c.get(f'/team/store?path=data/users/{uid}/watch/people').json()), 1)
+        auth.set_person(TEAM, '')
+        with mock.patch.object(personal_api, 'TEAM_STORE', store):     # 이름이 없으면 말풍선도 못 고침
+            self.assertEqual(post(f'data/team/bubbles/{pid("동균")}', {'person': '동균', 'text': 'hi'}), 403)
+
+    def test_review_shows_only_my_trades_and_memos_are_private(self):
+        auth.set_password(TEAM, PW)
+        auth.set_person(TEAM, '동균')
+        self.c.post('/login', data={'email': TEAM, 'password': PW})
+        rows = [{'person': '동균', 'key': 'k1'}, {'person': '민재', 'key': 'k2'}]
+        with mock.patch.object(dashboard, 'team_data', return_value=rows):
+            self.assertEqual(self.c.get('/team/data/whatif').status_code, 404)        # 모두가 보는 주소로는 안 줌
+            self.assertEqual(self.c.get('/team/mine/whatif').json(), [rows[0]])
+            self.assertEqual(self.c.get('/team/mine/ranking').status_code, 404)
+        uid, store = personal_api.uid(TEAM), self.dir / 'store.json'
+        post = lambda path, data: self.c.post('/team/store', json={'path': path, 'data': data}).status_code   # noqa: E731
+        with mock.patch.object(personal_api, 'TEAM_STORE', store):
+            self.assertEqual(post(f'data/users/{uid}/memos/p-a', {'key': 'k1', 'text': '뉴스 보고 들어감'}), 200)
+            self.assertEqual(post(f'data/users/{uid}/memos/p-a', {'key': 'k1', 'text': 'x' * 201}), 403)
+            other = personal_api.uid(EMAIL)
+            self.assertEqual(post(f'data/users/{other}/memos/p-a', {'key': 'k1', 'text': 'x'}), 403)
+            self.assertEqual(self.c.get(f'/team/store?path=data/users/{other}/memos').status_code, 403)
+            self.assertEqual(self.c.get(f'/team/store?path=data/users/{uid}/memos').json()[0]['text'], '뉴스 보고 들어감')
 
     def test_owner_sees_both(self):
         self.login()

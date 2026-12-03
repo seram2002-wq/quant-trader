@@ -14,6 +14,8 @@
 팀 전광판은 tools/dashboard.py와 같은 화면·자료(data/artifact, 윈도우에서 만든 것)를 읽기만 한다. 말풍선·리액션 저장은 이 서버의 data/team_store.json
 .env의 BASE_URL(예: https://xxx.ts.net)이 링크 앞부분, 없으면 요청 받은 주소. AUTH_SECURE_COOKIE=1이면 쿠키를 HTTPS 전용으로 (5블록)
 """
+import base64
+import hashlib
 import html
 import json
 import logging
@@ -39,7 +41,11 @@ CODE = r'^[0-9A-Z]{6}$'
 COOKIE = 'session'
 PUBLIC = {'/login', '/forgot', '/reset'}            # 로그인 없이 여는 주소. 나머지(/docs, /openapi.json 포함)는 모두 막힘
 TEAM_OK = re.compile(r'^/(team(/[a-z_0-9]+)*|_blob/[0-9a-f]{32}|me|logout)$')   # team 역할이 여는 주소 (나머지는 막는 쪽이 기본)
+PRIVATE = {'whatif'}                                # 본인 것만: /team/data로는 안 주고 /team/mine에서 걸러 줌
+MEMO_MAX = 200
 TEAM_STORE = personal.ROOT / 'data' / 'team_store.json'    # VM에서도 쓰기 되는 곳 (QT_DATA 공유 폴더는 읽기 전용)
+# 저장 경로: 팀 공용(말풍선·리액션·전략 설명)과 사람마다 찜 목록 (u + 이메일 해시, 이메일 자체는 화면에 안 나가게)
+STORE_PATH = re.compile(r'^(data/team/(bubbles|reactions|strategy)|data/users/u[0-9a-f]{16}/(watch/people|memos))/[A-Za-z0-9_\-.~:@+]{1,200}$')
 _store_lock = threading.Lock()
 
 
@@ -52,7 +58,7 @@ async def require_login(request: Request, call_next):
             if request.method == 'GET' and request.url.path in ('/', '/team'):
                 return RedirectResponse('/login', 303)
             return JSONResponse({'error': '로그인이 필요합니다'}, 401)
-        request.state.user, request.state.role = s
+        request.state.user, request.state.role, request.state.person = s
         if s[1] != 'owner' and not TEAM_OK.match(request.url.path):
             if request.method == 'GET' and request.url.path == '/':
                 return RedirectResponse('/team', 303)
@@ -115,23 +121,68 @@ TEAM_NOTE = ('<p class="local-note">팀 전광판 · 자료는 주인 PC에서 �
              'cursor:pointer">로그아웃</button></form></p>')
 
 
+def uid(email):
+    return 'u' + hashlib.sha256(email.encode('utf-8')).hexdigest()[:16]
+
+
+def pid(name):
+    """artifact_page.html의 pid()와 같은 문서 이름 ('p-' + UTF-8 base64, / → _, = 뗌)"""
+    return 'p-' + base64.b64encode(name.encode('utf-8')).decode('ascii').replace('/', '_').rstrip('=')
+
+
+def may_write(doc, data, state):
+    """리액션은 누구나, 찜은 자기 목록만, 말풍선·전략 설명은 자기 이름 것만 (owner는 모두)"""
+    kind, name = doc.rsplit('/', 1)
+    if kind == 'data/team/reactions':
+        return True
+    if kind.startswith('data/users/'):
+        mine = f'data/users/{uid(state.user)}/'
+        if kind == mine + 'memos':                   # 매매 메모: 한 줄, 자기 목록에만
+            return isinstance(data.get('text'), str) and len(data['text']) <= MEMO_MAX and isinstance(data.get('key'), str)
+        return kind == mine + 'watch/people'
+    if state.role == 'owner':
+        return True
+    me = state.person
+    if not me or data.get('person') != me:
+        return False
+    return name == pid(me) or (kind == 'data/team/strategy' and bool(data.get('book')) and name == pid(f"{me}|{data['book']}"))
+
+
 @app.get('/team', include_in_schema=False)
-def team():
+def team(request: Request):
     """tools/dashboard.py와 같은 화면. 자료를 다시 만들지는 않는다 (VM에는 키도 쓰기 권한도 없음)"""
     page = dashboard.team_page().decode('utf-8')
-    return HTMLResponse(re.sub(r'<p class="local-note">.*?</p>', lambda _: TEAM_NOTE, page, count=1, flags=re.S))
+    page = re.sub(r'<p class="local-note">.*?</p>', lambda _: TEAM_NOTE, page, count=1, flags=re.S)
+    st = request.state
+    me = json.dumps({'id': uid(st.user), 'person': st.person, 'owner': st.role == 'owner'}, ensure_ascii=False)
+    me = me.replace('<', r'\u003c')                 # 이름에 </script>가 있어도 스크립트를 못 끊게
+    # 화면이 누구인지 알게 (team_local.html의 흉내 스크립트보다 먼저 실행)
+    return HTMLResponse(page.replace('<head>', f'<head><script>window.QT_USER = {me};</script>', 1))
 
 
 @app.get('/team/data/{name}')
 def team_data(name: str):
     """전광판 자료 하나 (data/artifact의 csv, strategy는 전략 요약)"""
-    rows = dashboard.team_data(name)
+    rows = None if name in PRIVATE else dashboard.team_data(name)
     return JSONResponse({'error': '없는 자료'}, 404) if rows is None else as_json(rows)
 
 
+@app.get('/team/mine/{name}')
+def team_mine(request: Request, name: str):
+    """본인 것만 보는 자료 (만약에 계산). 전광판 이름이 없는 계정은 빈 목록"""
+    rows = dashboard.team_data(name) if name in PRIVATE else None
+    if rows is None:
+        return JSONResponse({'error': '없는 자료'}, 404)
+    me = request.state.person
+    return as_json([r for r in rows if me and r.get('person') == me])
+
+
 @app.get('/team/store')
-def team_store(path: str = ''):
-    """말풍선·리액션·찜·전략 설명"""
+def team_store(request: Request, path: str = ''):
+    """말풍선·리액션·찜·전략 설명 (찜은 자기 것만)"""
+    mine = f'data/users/{uid(request.state.user)}/'
+    if path.startswith('data/users/') and path not in (mine + 'watch/people', mine + 'memos'):
+        return JSONResponse({'error': '다른 사람의 찜·메모'}, 403)
     return as_json(dashboard.store_rows(path, TEAM_STORE))
 
 
@@ -147,8 +198,10 @@ async def team_store_set(request: Request):
         doc, data = body['path'], body['data']
     except (ValueError, KeyError, TypeError):
         return JSONResponse({'error': '형식이 다름'}, 400)
-    if not isinstance(doc, str) or not dashboard.STORE_PATH.match(doc) or not isinstance(data, dict):
+    if not isinstance(doc, str) or not STORE_PATH.match(doc) or not isinstance(data, dict):
         return JSONResponse({'error': '저장할 수 없는 경로'}, 400)
+    if not may_write(doc, data, request.state):
+        return JSONResponse({'error': '다른 사람 것은 고칠 수 없습니다'}, 403)
     with _store_lock:                                # 읽고-고쳐-쓰기라 동시에 두 번 오면 하나가 사라질 수 있어서
         TEAM_STORE.parent.mkdir(parents=True, exist_ok=True)
         dashboard.store_set(doc, data, TEAM_STORE)

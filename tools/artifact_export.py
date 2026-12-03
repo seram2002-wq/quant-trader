@@ -12,6 +12,7 @@
     v3.csv        v3 판단 (v3를 돌리는 사람만), v3_effect.csv 사람·날짜별 필터·종목 범위 효과
     ranking.csv   주간 랭킹 (모의 장부만), ranking_curve.csv 그 주 누적 수익률, benchmark.csv 같은 주 KODEX 200 수익률
     equity_daily.csv  모의 장부 날짜별 장 마감 총자산 (화면이 월요일 시작 자산 대비로 그림)
+    whatif.csv    끝난 거래마다 '만약에' 수익률 (tools/whatif.py). 서버는 로그인한 본인 것만 보여 줌 ('내 복기')
 아티팩트에 올리는 일은 Claude가 한다 (이 스크립트는 파일만 만든다).
 먼저 팀원이 오늘 매매했거나 들고 있는 종목 중 이 PC에 오늘 1분봉이 없는 것을 한국투자 API로 받는다 (장 마감 뒤만,
 팀원 저장소에는 분봉 저장이 없어서. 내 PC 전광판도 같은 data/minute을 씀)
@@ -21,6 +22,7 @@ import sys
 from datetime import datetime
 
 from tools import dashboard as d
+from tools import whatif
 
 OUT = d.DATA / 'artifact'
 
@@ -148,6 +150,10 @@ def run(log=print):
         'equity_daily.csv': write('equity_daily.csv', ['person', 'book', 'day', 'equity'],
                                   equity_daily()),
     }
+    try:
+        n['whatif.csv'] = write('whatif.csv', whatif.FIELDS, whatif.rows())
+    except Exception as ex:                          # 복기 계산이 깨져도 전광판 자료는 낸다
+        log(f'만약에 계산 실패 : {ex}')
     log('아티팩트 자료 : ' + ', '.join(f'{k} {v}줄' for k, v in n.items()) + f' → {OUT}')
     return n
 

@@ -280,12 +280,31 @@
     <div class="rk-toast" id="toast-star" hidden role="status">찜 목록을 바꿨습니다</div>
     <div class="rk-toast" id="toast-fail" hidden role="status">저장하지 못했습니다 (편집 권한 필요)</div>
   </section>
+
+  <!-- 내 복기: VM 서버(로그인)에서만 보임. 본인 거래만 (서버가 걸러 줌) -->
+  <section class="qt-sec" id="myreview" hidden>
+    <div class="qt-panel">
+      <h2>만약에: 규칙이 달랐다면</h2>
+      <p class="qt-note">끝난 거래마다 같은 수량으로 다시 계산했습니다. 수수료·세금은 빼고 가격만 봅니다. 분봉이 없어 계산 못 한 거래는 그 줄에서 빠집니다.
+        한 주 결과는 운이 크니, 여러 주 같은 방향일 때만 백테스트로 확인해 보세요.</p>
+      <div class="qt-bar"><label>주 <select class="dash-select" data-draw="my-weeks" aria-label="복기할 주"></select></label></div>
+      <div data-draw="my-summary" data-source="mine_whatif"></div>
+    </div>
+    <div class="qt-panel">
+      <h2>거래와 메모</h2>
+      <p class="qt-note">메모는 나만 봅니다 (한 줄, 200자까지). 칸을 벗어나면 저장됩니다.</p>
+      <div style="overflow-x:auto" data-draw="my-trades" data-source="mine_whatif memos"></div>
+    </div>
+  </section>
 </div>
 
 <script>
   // 화면 상태 (사람·날짜·종목·주). 바뀌면 그림을 다시 그린다
   window.QT = { view: null, person: null, day: null, code: null, week: null };
   const S = window.QT;
+  // 로그인한 사람 (VM 서버에서만 있음). 없으면(아티팩트·이 PC) 예전처럼 모두 고칠 수 있음
+  window.qtMe = (window.QT_USER || {}).person || null;
+  window.qtCanEdit = (p) => !window.QT_USER || Boolean(window.QT_USER.owner) || window.QT_USER.person === p;
   const ok = (id) => { const s = dash.data(id); return s.status === 'ok' ? s.data : null; };
   window.qtOk = ok;
   window.qtWon = (x) => (x > 0 ? '+' : '') + d3.format(',')(Math.round(+x));
@@ -298,23 +317,24 @@
   window.qtColor = (i) => dash.colors[i % dash.colors.length];
   const ALL = ['lede', 'tabs', 'days', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
                'v3-rows', 'v3-empty', 'effect', 'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
-               'inspector'];
+               'inspector', 'my-weeks', 'my-summary', 'my-trades'];
   window.qtRedraw = () => { window.qtSections(); ALL.forEach((n) => dash.draw(n)); };
 
   // 섹션 보이기 (그림 밖에서는 hidden만 바꾼다)
   window.qtSections = () => {
-    const rank = S.view === 'rank';
-    document.querySelectorAll('#replay').forEach((e) => { e.hidden = rank; });
+    const rank = S.view === 'rank', mine = S.view === 'mine';
+    document.querySelectorAll('#replay').forEach((e) => { e.hidden = rank || mine; });
+    document.querySelectorAll('#myreview').forEach((e) => { e.hidden = !mine; });
     document.querySelectorAll('#ranking').forEach((e) => { e.hidden = !rank; });
     const hasV3 = (ok('v3') || []).some((r) => r.person === S.person);
-    document.querySelectorAll('.mine').forEach((e) => { e.hidden = rank || !hasV3; });
+    document.querySelectorAll('.mine').forEach((e) => { e.hidden = rank || mine || !hasV3; });
     const v3 = (ok('v3') || []).find((r) => r.person === S.person && r.day === S.day && r.code === S.code);
     document.querySelectorAll('#peer-box').forEach((e) => { e.hidden = !(v3 && v3.peers); });
   };
   dash.onData(() => {
     const daily = ok('daily');
     if (daily && daily.length && !S.person) {
-      S.person = daily[0].person;
+      S.person = daily.some((r) => r.person === window.qtMe) ? window.qtMe : daily[0].person;   // 내 보드부터
       S.view = 'person';
     }
     window.qtSections();
@@ -377,15 +397,15 @@
   const people = () => [...new Set((ok('daily') || []).map((r) => r.person))];
 
   dash.draw('tabs', (el) => {
-    const ps = people();
+    const ps = people().sort((a, b) => (b === window.qtMe) - (a === window.qtMe));   // 내 탭을 맨 앞에
     if (!ps.length) { el.replaceChildren(); return; }
-    const tabs = [...ps.map((p) => ['person', p, p]), ['rank', null, '주간 랭킹']];
+    const tabs = [...ps.map((p) => ['person', p, p]), ['rank', null, '주간 랭킹'], ...(window.QT_USER ? [['mine', null, '내 복기']] : [])];
     el.replaceChildren(...tabs.map(([view, person, name]) => {
       const b = document.createElement('button');
       b.className = 'qt-tab';
       b.setAttribute('role', 'tab');
       b.textContent = name;
-      b.setAttribute('aria-selected', String(q.view === view && (view === 'rank' || q.person === person)));
+      b.setAttribute('aria-selected', String(q.view === view && (view !== 'person' || q.person === person)));
       b.onclick = () => {
         q.view = view;
         if (person) { q.person = person; q.day = null; q.code = null; }
@@ -703,7 +723,8 @@
     q.inspectBook = r.book;
     const rank = +r.rank, last = rows.length >= 4 && rank === rows.length;
     const pairs = [['#act-copy', rank !== 1], ['#act-star', rank === 1 || last || starred(r.person)],
-                   ['#act-unstar', rank === 1 || last || !starred(r.person)], ['#act-bot', !last]];
+                   ['#act-unstar', rank === 1 || last || !starred(r.person)], ['#act-bot', !last],
+                   ['#act-edit', !window.qtCanEdit(r.person)]];
     pairs.forEach(([sel, hide]) => document.querySelectorAll(sel).forEach((e) => { e.hidden = hide; }));
     document.querySelectorAll('#rk-modal').forEach((m) => { m.hidden = false; });
     dash.draw('inspector');
@@ -721,6 +742,7 @@
     if (say) { t.dataset.source = 'bubbles'; t.dataset.field = 'text'; t.dataset.where = `person=${window.qtEnc(r.person)}`; }
     const edit = el('button', 'rk-edit', '✎'); edit.type = 'button'; edit.setAttribute('aria-label', `${r.person} 말풍선 고치기`);
     edit.onclick = () => openBubble(r.person);
+    edit.hidden = !window.qtCanEdit(r.person);
     bubble.append(t, edit);
     const name = el('div', 'rk-name', r.person);
     if (starred(r.person)) name.append(el('span', 'rk-star', '★'));
@@ -910,7 +932,7 @@
   });
 
   dash.draw('bubble-person', (sel) => {
-    const people = [...new Set((ok('ranking') || []).map((r) => r.person))];
+    const people = [...new Set((ok('ranking') || []).map((r) => r.person))].filter(window.qtCanEdit);
     sel.replaceChildren(...people.map((p) => new Option(p, p)));
     sel.value = q.bubblePerson || people[0] || '';
     sel.onchange = () => { q.bubblePerson = sel.value; document.querySelectorAll('#bubble-text').forEach((e) => { e.value = bubbleOf(sel.value); }); };
@@ -973,4 +995,88 @@
     } catch { toast('toast-fail'); }
   }));
   document.querySelectorAll('#act-unstar').forEach((b) => b.addEventListener('click', () => setStar(false)));
+</script>
+
+<script>
+  // 내 복기 (VM 서버에서만): 만약에 요약 + 거래별 메모
+  const q = window.QT, ok = window.qtOk;
+  const NAMES = { stop2: '손절 -2%', stop3: '손절 -3%', take3: '익절 +3%', late15: '15분 늦게 사기' };
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const pidOf = (name) => 'p-' + btoa(String.fromCharCode(...new TextEncoder().encode(name))).replace(/\//g, '_').replace(/=+$/, '');
+  const mineRows = () => (ok('mine_whatif') || []).filter((r) => r.week === q.myWeek);
+  // 시나리오 손익(원): 손절·익절은 산 값 기준으로 판 값이 바뀌고, 늦게 사기는 판 값 기준으로 산 값이 바뀜
+  const wonOf = (r, k) => {
+    const v = r[k];
+    if (v == null || v === '') return null;
+    const qty = +r.qty, buy = +r.buy, sell = +r.sell, f = 1 + +v / 100;
+    return k === 'late15' ? qty * (sell - sell / f) : qty * buy * (f - 1);
+  };
+
+  dash.draw('my-weeks', (sel) => {
+    if (!window.QT_USER) return;
+    const weeks = [...new Set((ok('mine_whatif') || []).map((r) => r.week))].sort().reverse();
+    if (!q.myWeek || !weeks.includes(q.myWeek)) q.myWeek = weeks[0] || null;
+    sel.replaceChildren(...weeks.map((w) => new Option(`${window.qtDate(w)} 주`, w)));
+    sel.value = q.myWeek || '';
+    sel.onchange = () => { q.myWeek = sel.value; dash.draw('my-summary'); dash.draw('my-trades'); };
+  });
+
+  dash.draw('my-summary', (box) => {
+    if (!window.QT_USER) return;
+    if (!window.qtMe) { box.textContent = '계정에 전광판 이름이 아직 없습니다. 관리자에게 말해 주세요.'; return; }
+    const rows = mineRows();
+    if (!rows.length) {
+      box.textContent = dash.data('mine_whatif').status === 'loading' ? '불러오는 중…' : '이 주에 끝난 거래가 없습니다.';
+      return;
+    }
+    const t = mk('table', 'qt-table');
+    const head = mk('tr');
+    ['시나리오', '계산된 거래', '실제 손익', '만약 손익', '차이', '나아진 거래'].forEach((h, i) => head.append(mk('th', i ? null : 'qt-l', h)));
+    t.append(head);
+    Object.entries(NAMES).forEach(([k, name]) => {
+      const done = rows.filter((r) => wonOf(r, k) != null);
+      const real = done.reduce((a, r) => a + +r.qty * (+r.sell - +r.buy), 0);
+      const what = done.reduce((a, r) => a + wonOf(r, k), 0);
+      const better = done.filter((r) => +r[k] > +r.actual).length;
+      const tr = mk('tr');
+      tr.append(mk('td', 'qt-l', name), mk('td', null, `${done.length} / ${rows.length}`),
+                mk('td', window.qtSign(real), window.qtWon(real)), mk('td', window.qtSign(what), window.qtWon(what)),
+                mk('td', window.qtSign(what - real), window.qtWon(what - real)), mk('td', null, `${better}건`));
+      t.append(tr);
+    });
+    box.replaceChildren(t);
+  });
+
+  dash.draw('my-trades', (box) => {
+    if (!window.QT_USER) return;
+    const rows = mineRows().slice().sort((a, b) => (a.sell_day + a.sell_hhmm < b.sell_day + b.sell_hhmm ? 1 : -1));
+    if (!rows.length) { box.replaceChildren(); return; }
+    const memos = Object.fromEntries((ok('memos') || []).map((m) => [m.key, m.text]));
+    const t = mk('table', 'qt-table');
+    const head = mk('tr');
+    ['판 날', '종목', '장부', '실제', ...Object.values(NAMES), '메모'].forEach((h, i) => head.append(mk('th', i < 3 || h === '메모' ? 'qt-l' : null, h)));
+    t.append(head);
+    rows.forEach((r) => {
+      const tr = mk('tr');
+      tr.append(mk('td', 'qt-l', `${window.qtDate(r.sell_day).slice(5)} ${r.sell_hhmm.slice(0, 2)}:${r.sell_hhmm.slice(2)}`),
+                mk('td', 'qt-l', r.name), mk('td', 'qt-l', r.book), mk('td', window.qtSign(r.actual), window.qtPct(+r.actual)));
+      Object.keys(NAMES).forEach((k) => tr.append(r[k] === '' || r[k] == null ? mk('td', null, '—') : mk('td', window.qtSign(r[k]), window.qtPct(+r[k]))));
+      const cell = mk('td', 'qt-l');
+      const input = mk('input');
+      Object.assign(input, { type: 'text', maxLength: 200, value: memos[r.key] || '', placeholder: '예: 뉴스 보고 들어감' });
+      input.setAttribute('aria-label', `${r.name} 메모`);
+      input.style.cssText = 'min-width:220px;width:100%;font:inherit;padding:4px 6px;border:1px solid var(--color-border-line);border-radius:6px;background:transparent;color:inherit';
+      input.onchange = async () => {
+        try {
+          const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+          await db.doc(`data/users/${await user.id()}/memos/${pidOf(r.key)}`).set({ key: r.key, text: input.value.trim(), at: new Date().toISOString() });
+          input.style.borderColor = 'var(--qt-down)';
+        } catch { input.style.borderColor = 'var(--qt-up)'; }
+      };
+      cell.append(input);
+      tr.append(cell);
+      t.append(tr);
+    });
+    box.replaceChildren(t);
+  });
 </script>

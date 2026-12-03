@@ -4,10 +4,12 @@ DB 파일 data/auth/auth.db (깃에 안 올라감). 표는 아래 SCHEMA.
 비밀번호 원문도, 세션·재설정 토큰 원문도 저장하지 않는다 (토큰은 sha256만) → DB 파일이 새도 바로 쓸 수 있는 값이 없다.
 잠금: 15분 안에, 마지막 로그인 성공·비밀번호 변경 뒤로 실패가 5번이면 잠금. logins 기록에서 계산하므로 서버를 다시 켜도 유지된다.
 IP 잠금 (6블록 Funnel): 한 IP가 15분 안에 (이메일 상관없이) 20번 틀리면 그 IP는 15분 동안 로그인 못 함 → 이메일을 바꿔 가며 찔러보기 막음.
+  IPv6는 주소 하나가 아니라 앞 64비트(/64) 묶음으로 센다: 통신사는 기기 하나에 /64를 통째로 줘서 끝자리만 바꾸면 새 주소가 되므로.
   127.0.0.1처럼 이 기계 안에서 온 요청은 IP 잠금에서 뺀다 (프록시가 진짜 IP를 못 넘기면 모두가 같은 IP로 보여 다 같이 잠기므로).
 예전 users.json(2블록)이 있으면 DB를 처음 만들 때 계정을 옮긴다.
 역할 (6블록): owner는 모든 화면, team은 팀 전광판(/team)만. 새 계정은 team. role 칸이 없던 예전 DB의 계정은 owner로 옮긴다
 (그때는 주인 혼자였으므로).
+사람 이름 (person): 팀 전광판의 이름(세람·민재·동균·정현)과 계정을 잇는다. 전광판에서 자기 보드를 맨 앞에, 자기 것만 고치게.
 
     sqlite3 data/auth/auth.db      (VM: sudo apt install sqlite3) 에서 직접 쿼리해 볼 수 있다
 """
@@ -42,7 +44,8 @@ CREATE TABLE IF NOT EXISTS users (
     email   TEXT PRIMARY KEY,
     hash    TEXT NOT NULL,
     created TEXT NOT NULL,
-    role    TEXT NOT NULL DEFAULT 'team' CHECK (role IN ('owner', 'team'))
+    role    TEXT NOT NULL DEFAULT 'team' CHECK (role IN ('owner', 'team')),
+    person  TEXT
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -117,11 +120,15 @@ def db(path=None):
     con = sqlite3.connect(path, timeout=10)
     try:
         con.execute('PRAGMA foreign_keys = ON')               # SQLite는 연결마다 켜야 ON DELETE CASCADE가 동작
+        con.create_function('ip_group', 1, ip_group, deterministic=True)   # SQL 안에서 IPv6 /64 묶음 비교
         con.executescript(SCHEMA)
         if 'role' not in [r[1] for r in con.execute('PRAGMA table_info(users)')]:    # 4.5블록 DB → 역할 칸 추가
             with con:
                 con.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'team' CHECK (role IN ('owner', 'team'))")
                 con.execute("UPDATE users SET role = 'owner'")
+        if 'person' not in [r[1] for r in con.execute('PRAGMA table_info(users)')]:  # 6블록 → 사람 이름 칸 추가
+            with con:
+                con.execute('ALTER TABLE users ADD COLUMN person TEXT')
         old = path.with_name('users.json')
         if new and old.exists():
             with con:
@@ -175,6 +182,21 @@ def set_role(email, role, path=None):
         return c.execute('UPDATE users SET role = ? WHERE email = ?', (role, normalize(email))).rowcount == 1
 
 
+def set_person(email, person, path=None):
+    """전광판 이름 붙이기 (빈 값이면 떼기). 없는 계정이면 False"""
+    person = (person or '').strip()
+    if len(person) > 20:
+        raise AuthError('이름이 너무 깁니다')
+    with db(path) as c:
+        return c.execute('UPDATE users SET person = ? WHERE email = ?', (person or None, normalize(email))).rowcount == 1
+
+
+def person_of(email, path=None):
+    with db(path) as c:
+        row = c.execute('SELECT person FROM users WHERE email = ?', (normalize(email),)).fetchone()
+    return row[0] if row else None
+
+
 def users(path=None):
     """[(이메일, 만든 날, 역할)]"""
     with db(path) as c:
@@ -191,15 +213,25 @@ def _fails(c, email):
     ''', (email, now() - LOCK_SECONDS, email)).fetchone()[0]
 
 
-def _ip_locked(c, ip):
-    """그 IP가 LOCK_SECONDS 안에 이메일 상관없이 IP_MAX_FAILS번 넘게 틀렸나 (이 기계 안 주소는 늘 False)"""
+def ip_group(ip):
+    """잠금을 세는 단위: IPv4는 주소 그대로, IPv6는 /64 묶음. 주소가 아니거나 이 기계 안 주소면 None (잠금 안 함)"""
     try:
-        if ipaddress.ip_address(ip or '').is_loopback:
-            return False
+        a = ipaddress.ip_address(ip or '')
     except ValueError:                        # 주소가 아님 (테스트 클라이언트 'testclient' 등)
+        return None
+    a = getattr(a, 'ipv4_mapped', None) or a  # ::ffff:1.2.3.4 → 1.2.3.4
+    if a.is_loopback:
+        return None
+    return str(a) if a.version == 4 else str(ipaddress.ip_network(f'{a}/64', strict=False))
+
+
+def _ip_locked(c, ip):
+    """그 IP(IPv6는 /64 묶음)가 LOCK_SECONDS 안에 이메일 상관없이 IP_MAX_FAILS번 넘게 틀렸나"""
+    group = ip_group(ip)
+    if not group:
         return False
-    return c.execute("SELECT COUNT(*) FROM logins WHERE ip = ? AND event = 'fail' AND at > ?",
-                     (ip, now() - LOCK_SECONDS)).fetchone()[0] >= IP_MAX_FAILS
+    return c.execute("SELECT COUNT(*) FROM logins WHERE event = 'fail' AND at > ? AND ip_group(ip) = ?",
+                     (now() - LOCK_SECONDS, group)).fetchone()[0] >= IP_MAX_FAILS
 
 
 def login(email, password, path=None, ip=None):
@@ -227,11 +259,11 @@ def login(email, password, path=None, ip=None):
 
 
 def session(token, path=None):
-    """쿠키의 토큰 → (이메일, 역할) (없거나 만료면 None)"""
+    """쿠키의 토큰 → (이메일, 역할, 전광판 이름) (없거나 만료면 None)"""
     if not token:
         return None
     with db(path) as c:
-        return c.execute('SELECT s.email, u.role FROM sessions s JOIN users u USING (email) '
+        return c.execute('SELECT s.email, u.role, u.person FROM sessions s JOIN users u USING (email) '
                          'WHERE s.token_hash = ? AND s.expires > ?', (_digest(token), now())).fetchone()
 
 

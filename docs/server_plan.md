@@ -56,6 +56,17 @@
   - PC가 꺼져도 보여야 하면 클라우드 리눅스 또는 Firebase로 이사할지 결정
   - ✅ 점검표 통과, 다음 단계 결정
 
+- [ ] **9. PC가 꺼져도 열리게 (클라우드 리눅스로 이사)**
+  - 서울 리전 우분투 24.04 (Lightsail 월 5달러 안팎 또는 Oracle Always Free). 3~6블록을 그대로 다시: 사용자·SSH 키, clone·venv, `personal-api.service`, `deploy/nginx-personal.conf`, ufw, Tailscale Funnel
+  - 공유 폴더 대신 윈도우가 밀어 올림: `artifact_export.bat` 끝에서 `tar | ssh`로 `data/artifact`·장부 폴더·최근 분봉·`results/journal.md`. 올리기 전용 SSH 키 (`authorized_keys`의 `command=`로 압축 풀기만 허용)
+  - VM의 `data/auth/auth.db`·`data/team_store.json`(계정·메모)를 옮기고, 같은 주소를 쓰려면 VM의 Funnel을 끈 뒤 새 서버에서 켬
+  - ✅ 내 PC를 꺼도 팀원이 마지막 자료로 `/team`·`/` 를 봄
+
+## 팀 전광판 기능 (12-03)
+- 내 보드 맨 앞, 말풍선·전략 설명은 자기 것만 (`users.person`, `add_user name`)
+- 내 복기 탭: '만약에'(손절 -2%·-3%, 익절 +3%, 15분 늦게 사기; `tools/whatif.py` → `data/artifact/whatif.csv`, 서버가 본인 것만), 거래별 메모(본인만, `data/users/<uid>/memos`)
+- GPT 주간 복기: 메모가 서버에 있어서 어디서 돌릴지 정해야 함 (서버에 사용 한도 건 별도 키 vs 윈도우가 서버에서 메모를 받아 옴)
+
 ## 넘칠 때 줄이는 순서
 
 - 5블록(자체 인증서)은 6블록 Tailscale 인증서로 대신 가능
