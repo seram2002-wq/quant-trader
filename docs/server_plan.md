@@ -65,7 +65,7 @@
 ## 팀 전광판 기능 (12-03)
 - 내 보드 맨 앞, 말풍선·전략 설명은 자기 것만 (`users.person`, `add_user name`)
 - 내 복기 탭: '만약에'(손절 -2%·-3%, 익절 +3%, 15분 늦게 사기; `tools/whatif.py` → `data/artifact/whatif.csv`, 서버가 본인 것만), 거래별 메모(본인만, `data/users/<uid>/memos`)
-- GPT 주간 복기: 메모가 서버에 있어서 어디서 돌릴지 정해야 함 (서버에 사용 한도 건 별도 키 vs 윈도우가 서버에서 메모를 받아 옴)
+- GPT 주간 복기: 서버에서 (`tools/gpt_review.py`, 금요일 22:00 `deploy/gpt-review.timer`). 서버 `.env`에 복기 전용 OpenAI 키(사용 한도 걸고) — "키는 윈도우에만"의 예외. 결과는 서버 `data/reviews/<uid>/<주>.json`, 본인만 봄. 살 때 GPT 근거는 owner만 (주인 PC 기록)
 
 ## 넘칠 때 줄이는 순서
 

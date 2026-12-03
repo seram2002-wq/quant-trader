@@ -291,6 +291,11 @@
       <div data-draw="my-summary" data-source="mine_whatif"></div>
     </div>
     <div class="qt-panel">
+      <h2>GPT 주간 복기</h2>
+      <p class="qt-note">금요일 밤에 이 주 거래·만약에·내 메모로 만듭니다. 아이디어는 바로 고칠 규칙이 아니라 백테스트로 확인할 가설입니다.</p>
+      <div data-draw="my-gpt" data-source="mine_review"></div>
+    </div>
+    <div class="qt-panel">
       <h2>거래와 메모</h2>
       <p class="qt-note">메모는 나만 봅니다 (한 줄, 200자까지). 칸을 벗어나면 저장됩니다.</p>
       <div style="overflow-x:auto" data-draw="my-trades" data-source="mine_whatif memos"></div>
@@ -317,7 +322,7 @@
   window.qtColor = (i) => dash.colors[i % dash.colors.length];
   const ALL = ['lede', 'tabs', 'days', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
                'v3-rows', 'v3-empty', 'effect', 'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
-               'inspector', 'my-weeks', 'my-summary', 'my-trades'];
+               'inspector', 'my-weeks', 'my-summary', 'my-gpt', 'my-trades'];
   window.qtRedraw = () => { window.qtSections(); ALL.forEach((n) => dash.draw(n)); };
 
   // 섹션 보이기 (그림 밖에서는 hidden만 바꾼다)
@@ -1018,7 +1023,7 @@
     if (!q.myWeek || !weeks.includes(q.myWeek)) q.myWeek = weeks[0] || null;
     sel.replaceChildren(...weeks.map((w) => new Option(`${window.qtDate(w)} 주`, w)));
     sel.value = q.myWeek || '';
-    sel.onchange = () => { q.myWeek = sel.value; dash.draw('my-summary'); dash.draw('my-trades'); };
+    sel.onchange = () => { q.myWeek = sel.value; ['my-summary', 'my-gpt', 'my-trades'].forEach((n) => dash.draw(n)); };
   });
 
   dash.draw('my-summary', (box) => {
@@ -1045,6 +1050,27 @@
       t.append(tr);
     });
     box.replaceChildren(t);
+  });
+
+  dash.draw('my-gpt', (box) => {
+    if (!window.QT_USER) return;
+    const r = (ok('mine_review') || []).find((x) => x.week === q.myWeek);
+    if (!r) { box.textContent = '이 주 복기가 아직 없습니다.'; return; }
+    const list = (title, items) => {
+      if (!items || !items.length) return [];
+      const ul = mk('ul');
+      items.forEach((t) => ul.append(mk('li', null, t)));
+      return [mk('h3', null, title), ul];
+    };
+    const ideas = mk('ol');
+    (r.ideas || []).forEach((x) => {
+      const li = mk('li');
+      li.append(mk('strong', null, x.idea), mk('div', null, `왜: ${x.why}`), mk('div', 'qt-note', `확인 방법: ${x.how_to_test}`));
+      ideas.append(li);
+    });
+    box.replaceChildren(mk('p', null, r.summary), ...list('잘된 점', r.went_well), ...list('아쉬운 점', r.went_wrong),
+                        ...list('반복 패턴', r.patterns), ...((r.ideas || []).length ? [mk('h3', null, '검증할 가설'), ideas] : []),
+                        mk('p', 'qt-note', `${r.trades}건으로 ${String(r.made).replace('T', ' ').slice(0, 16)}에 만듦`));
   });
 
   dash.draw('my-trades', (box) => {

@@ -43,6 +43,7 @@ PUBLIC = {'/login', '/forgot', '/reset'}            # 로그인 없이 여는 �
 TEAM_OK = re.compile(r'^/(team(/[a-z_0-9]+)*|_blob/[0-9a-f]{32}|me|logout)$')   # team 역할이 여는 주소 (나머지는 막는 쪽이 기본)
 PRIVATE = {'whatif'}                                # 본인 것만: /team/data로는 안 주고 /team/mine에서 걸러 줌
 MEMO_MAX = 200
+REVIEWS = personal.ROOT / 'data' / 'reviews'        # GPT 주간 복기 (tools/gpt_review.py가 사람마다 data/reviews/<uid>/<주>.json)
 TEAM_STORE = personal.ROOT / 'data' / 'team_store.json'    # VM에서도 쓰기 되는 곳 (QT_DATA 공유 폴더는 읽기 전용)
 # 저장 경로: 팀 공용(말풍선·리액션·전략 설명)과 사람마다 찜 목록 (u + 이메일 해시, 이메일 자체는 화면에 안 나가게)
 STORE_PATH = re.compile(r'^(data/team/(bubbles|reactions|strategy)|data/users/u[0-9a-f]{16}/(watch/people|memos))/[A-Za-z0-9_\-.~:@+]{1,200}$')
@@ -169,7 +170,10 @@ def team_data(name: str):
 
 @app.get('/team/mine/{name}')
 def team_mine(request: Request, name: str):
-    """본인 것만 보는 자료 (만약에 계산). 전광판 이름이 없는 계정은 빈 목록"""
+    """본인 것만 보는 자료 (만약에 계산, GPT 주간 복기). 전광판 이름이 없는 계정은 빈 목록"""
+    if name == 'review':
+        return as_json([json.loads(f.read_text(encoding='utf-8'))
+                        for f in sorted((REVIEWS / uid(request.state.user)).glob('*.json'))])
     rows = dashboard.team_data(name) if name in PRIVATE else None
     if rows is None:
         return JSONResponse({'error': '없는 자료'}, 404)

@@ -1,0 +1,10 @@
+# 금요일 22:00 (윈도우가 21:00에 전광판 자료를 마지막으로 만든 뒤). 그 시각에 꺼져 있었으면 켜진 뒤 한 번
+[Unit]
+Description=GPT weekly review every Friday night
+
+[Timer]
+OnCalendar=Fri *-*-* 22:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
