@@ -40,7 +40,7 @@
 - [x] **5. nginx + HTTPS** — 12-03 완료: 자체 인증서, 80 → 443, uvicorn은 127.0.0.1:8000만, `X-Forwarded-For`는 nginx가 덮어씀, 보안 헤더 4개(HSTS는 6블록 ts.net에서), `AUTH_SECURE_COOKIE=1`, 포트 포워딩 8443 → 443·8080 → 80
   - 리버스 프록시, 연습용 자체 인증서, HTTP → HTTPS, 쿠키 `Secure`, 보안 헤더
   - ✅ `https://`로만 열림, 쿠키 설정 세 가지 확인
-- [ ] **6. Tailscale로 팀원 접속**
+- [x] **6. Tailscale로 팀원 접속** — 12-03 완료 (Funnel 방식): 휴대폰 LTE에서 열림·공인 IP 기록, 429 확인, 팀원 3명 초대·`/team` 접속, Tailscale Share 해제. 전광판 자료는 윈도우 작업 스케줄러 `quant-trader artifact export`(`artifact_export.bat`, 평일 15:50·17:30·21:00, 로그 `data/logs/artifact_export.log`)가 만들고 VM은 읽기만
   - VM·내 기기에 Tailscale, MagicDNS, `tailscale cert`로 `xxx.ts.net` HTTPS (5블록 인증서 교체)
   - 팀원 4명 초대·계정·이메일 허용 목록, 팀 전광판도 같은 로그인 뒤로
   - 12-03 코드: 역할 owner/team (`users.role`, 예전 계정은 owner로), team은 `/team`·`/team/*`·`/_blob/*`·`/me`·`/logout`만 (나머지 403). `/team`은 `data/artifact`를 읽기만, 말풍선 저장은 VM `data/team_store.json`. d3를 cdnjs에서 받으므로 CSP `script-src`에 cdnjs 추가
