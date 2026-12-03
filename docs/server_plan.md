@@ -44,6 +44,7 @@
   - VM·내 기기에 Tailscale, MagicDNS, `tailscale cert`로 `xxx.ts.net` HTTPS (5블록 인증서 교체)
   - 팀원 4명 초대·계정·이메일 허용 목록, 팀 전광판도 같은 로그인 뒤로
   - 12-03 코드: 역할 owner/team (`users.role`, 예전 계정은 owner로), team은 `/team`·`/team/*`·`/_blob/*`·`/me`·`/logout`만 (나머지 403). `/team`은 `data/artifact`를 읽기만, 말풍선 저장은 VM `data/team_store.json`. d3를 cdnjs에서 받으므로 CSP `script-src`에 cdnjs 추가
+  - 12-03 방향 바꿈: 팀원이 Tailscale을 안 깔게 **Funnel**(인터넷 공개)로. Funnel이 HTTPS·인증서 → nginx `127.0.0.1:8080`(설정은 `deploy/nginx-personal.conf`) → uvicorn. 보호: nginx `limit_req`(로그인·찾기·재설정 IP당 1분 10번), IP 잠금(한 IP가 15분에 20번 틀리면, `auth.IP_MAX_FAILS`), 초대 링크로만 계정. fail2ban은 뺌(Funnel 뒤에선 접속이 모두 이 기계 안에서 와서 방화벽 차단이 안 먹음), CAPTCHA는 외부 서비스 키가 필요해 보류
   - ✅ 팀원이 자기 집에서 로그인해 볼 수 있음, Tailscale 밖에서는 안 보임
 - [ ] **7. 구글 로그인 추가**
   - 구글 OAuth(authlib) 또는 Firebase Auth 토큰 검사 → 결과 이메일 → 2블록 허용 목록·세션 그대로

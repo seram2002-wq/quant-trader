@@ -137,6 +137,20 @@ class Auth(Base):
         auth.set_password(TEAM, PW, path=old)
         self.assertEqual(dict((e, r) for e, _, r in auth.users(old))[TEAM], 'team')
 
+    def test_one_ip_trying_many_emails_gets_locked_but_loopback_never(self):
+        for i in range(auth.IP_MAX_FAILS):
+            with self.assertRaises(auth.AuthError):
+                auth.login(f'u{i}@example.com', 'wrong password', ip='203.0.113.9')   # 이메일마다 1번씩이라 계정 잠금은 안 걸림
+        with self.assertRaisesRegex(auth.AuthError, '잠겼'):
+            auth.login(EMAIL, PW, ip='203.0.113.9')                   # 맞는 비번이어도 그 IP는 막힘
+        self.assertTrue(auth.login(EMAIL, PW, ip='198.51.100.7'))     # 다른 IP는 됨
+        for i in range(auth.IP_MAX_FAILS):
+            with self.assertRaises(auth.AuthError):
+                auth.login(f'v{i}@example.com', 'wrong password', ip='127.0.0.1')
+        self.assertTrue(auth.login(EMAIL, PW, ip='127.0.0.1'))
+        self.t += auth.LOCK_SECONDS + 1
+        self.assertTrue(auth.login(EMAIL, PW, ip='203.0.113.9'))
+
     def test_invite_makes_team_account_usable_only_through_link(self):
         tok = auth.invite(' Mate@Example.com ')
         self.assertEqual(dict((e, r) for e, _, r in auth.users())[TEAM], 'team')

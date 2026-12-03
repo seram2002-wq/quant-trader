@@ -3,6 +3,8 @@
 DB 파일 data/auth/auth.db (깃에 안 올라감). 표는 아래 SCHEMA.
 비밀번호 원문도, 세션·재설정 토큰 원문도 저장하지 않는다 (토큰은 sha256만) → DB 파일이 새도 바로 쓸 수 있는 값이 없다.
 잠금: 15분 안에, 마지막 로그인 성공·비밀번호 변경 뒤로 실패가 5번이면 잠금. logins 기록에서 계산하므로 서버를 다시 켜도 유지된다.
+IP 잠금 (6블록 Funnel): 한 IP가 15분 안에 (이메일 상관없이) 20번 틀리면 그 IP는 15분 동안 로그인 못 함 → 이메일을 바꿔 가며 찔러보기 막음.
+  127.0.0.1처럼 이 기계 안에서 온 요청은 IP 잠금에서 뺀다 (프록시가 진짜 IP를 못 넘기면 모두가 같은 IP로 보여 다 같이 잠기므로).
 예전 users.json(2블록)이 있으면 DB를 처음 만들 때 계정을 옮긴다.
 역할 (6블록): owner는 모든 화면, team은 팀 전광판(/team)만. 새 계정은 team. role 칸이 없던 예전 DB의 계정은 owner로 옮긴다
 (그때는 주인 혼자였으므로).
@@ -12,6 +14,7 @@ DB 파일 data/auth/auth.db (깃에 안 올라감). 표는 아래 SCHEMA.
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import secrets
 import sqlite3
@@ -27,6 +30,7 @@ N, R, P, DKLEN = 2 ** 14, 8, 1, 32           # scrypt 세기 (메모리 약 16MB
 MIN_LENGTH = 10
 SESSION_DAYS = 7
 MAX_FAILS, LOCK_SECONDS = 5, 15 * 60         # 15분 안에 5번 틀리면 15분 잠금
+IP_MAX_FAILS = 20                             # 한 IP가 15분 안에 20번 틀리면 그 IP 잠금
 RESET_MINUTES = 30
 INVITE_DAYS = 3                               # 초대 링크는 팀원이 늦게 볼 수 있어서 길게
 ROLES = ('owner', 'team')
@@ -58,6 +62,7 @@ CREATE TABLE IF NOT EXISTS logins (            -- 없는 이메일로 시도한 
     event TEXT NOT NULL CHECK (event IN ('ok', 'fail', 'locked', 'password'))
 );
 CREATE INDEX IF NOT EXISTS logins_email_at ON logins(email, at);
+CREATE INDEX IF NOT EXISTS logins_ip_at ON logins(ip, at);
 '''
 
 
@@ -186,12 +191,23 @@ def _fails(c, email):
     ''', (email, now() - LOCK_SECONDS, email)).fetchone()[0]
 
 
+def _ip_locked(c, ip):
+    """그 IP가 LOCK_SECONDS 안에 이메일 상관없이 IP_MAX_FAILS번 넘게 틀렸나 (이 기계 안 주소는 늘 False)"""
+    try:
+        if ipaddress.ip_address(ip or '').is_loopback:
+            return False
+    except ValueError:                        # 주소가 아님 (테스트 클라이언트 'testclient' 등)
+        return False
+    return c.execute("SELECT COUNT(*) FROM logins WHERE ip = ? AND event = 'fail' AND at > ?",
+                     (ip, now() - LOCK_SECONDS)).fetchone()[0] >= IP_MAX_FAILS
+
+
 def login(email, password, path=None, ip=None):
     """맞으면 세션 토큰. 틀리면 AuthError (없는 이메일과 틀린 비번은 같은 메시지). 시도는 모두 logins에 남긴다"""
     email = normalize(email)
     token = None
     with db(path) as c:
-        if _fails(c, email) >= MAX_FAILS:
+        if _fails(c, email) >= MAX_FAILS or _ip_locked(c, ip):
             event = 'locked'
         else:
             row = c.execute('SELECT hash FROM users WHERE email = ?', (email,)).fetchone()
