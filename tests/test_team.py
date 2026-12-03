@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from tools.dashboard import week_rows
+from tools.dashboard import merge_mock, week_rows
 from tools.team_export import books, equity, put_row
 
 
@@ -45,6 +45,16 @@ class Ranking(unittest.TestCase):
         self.assertAlmostEqual(r['rows'][0]['ret'], 5.0)                               # 1050 / 1000
         self.assertEqual((r['rows'][0]['sells'], r['rows'][0]['win'], r['rows'][0]['worst']), (2, 50.0, -50.0))
         self.assertAlmostEqual(r['rows'][1]['ret'], 3.0)
+
+    def test_mock_books_sharing_one_account_become_one_row(self):
+        a = pd.DataFrame({'day': ['20261201', '20261202'], 'equity': [9_800_000.0, 9_750_000.0]})
+        b = pd.DataFrame({'day': ['20261202'], 'equity': [10_300_000.0]})               # 하루 늦게 시작한 장부
+        t = pd.DataFrame({'day': ['20261202'], 'side': ['SELL'], 'profit': [-50_000]})
+        t2 = pd.DataFrame({'day': ['20261202'], 'side': ['SELL'], 'profit': [300_000]})
+        [(name, cap, eq, tr)] = merge_mock([('모의·A', 10_000_000, a, t), ('모의·B', 10_000_000, b, t2)])
+        self.assertEqual((name, cap), ('모의·A + 모의·B', 10_000_000))               # 같은 돈이라 자금은 한 번만
+        self.assertEqual(eq['equity'].tolist(), [9_800_000.0, 10_050_000.0])         # 1000만 - 25만 + 30만
+        self.assertEqual(len(tr), 2)
 
 
 if __name__ == '__main__':

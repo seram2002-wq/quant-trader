@@ -32,6 +32,7 @@ class MockBroker(PaperBroker):
         super().__init__(book, capital, version)
         self.client = client
         self.note = note
+        self.peers = []         # 같은 계좌를 쓰는 다른 모의 장부 (그 장부 종목은 "이 전략이 사지 않은 종목" 경고에서 뺀다)
 
     def _held(self, code):
         return self.client.get_balance().get(code)
@@ -47,7 +48,7 @@ class MockBroker(PaperBroker):
                                f'계좌에 없어 장부에서 지웠습니다. 체결 내역을 확인하세요.')
         self._save()
         others = [f'{v["name"]}({c}) {v["qty"]:,}주' for c, v in held.items()
-                  if c not in self.positions]
+                  if c not in self.positions and not any(c in p.positions for p in self.peers)]
         if others:
             self.note.send('주의 : 이 전략이 사지 않은 종목이 계좌에 있습니다 (건드리지 않음) : '
                            + ', '.join(others))

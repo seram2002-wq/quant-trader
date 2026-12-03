@@ -13,7 +13,9 @@
 # 장부는 data/<account>_<파일이름>/ 에, 보고서는 results/<account>_<파일이름>.md 에 따로 생긴다.
 #
 # 운영 방식
-#   모의투자 = 운영 후보. 지금 가장 믿을 만한 로직 하나만 둔다 (실전으로 옮길 로직)
+#   모의투자 = 운영 후보. 전략마다 가장 믿을 만한 버전 하나만 둔다 (실전으로 옮길 로직).
+#             한 계좌를 여러 전략이 나눠 쓴다: 시간·종목이 겹치지 않아야 한다
+#             (장 마감 반전 14:30 ~ 15:15, 밤사이 보유 15:18 ~ 다음 날 11:00, KODEX 200은 장 마감 반전 후보에서 빠짐)
 #   가상 장부 = 실험실. 새 전략과 변형을 돌린다
 #   그림자 장부 = 모의투자 로직을 가상 장부에서도 똑같이 돌린 것.
 #                 같은 로직의 모의투자와 가상 결과 차이로 가상 장부가 얼마나 낙관적인지 재고,
@@ -22,6 +24,11 @@ STRATEGIES = [
     # 운영 후보: 모의투자 계좌에 실제 주문
     {'strategy': 'close_reversal.CloseReversal', 'account': 'mock',
      'capital': 10_000_000, 'budget': 0.24, 'max_positions': 4,
+     'channel': 'MOCK_SLACK_CHANNEL'},
+    # 운영 후보: 밤사이 보유 v2 (12-02 시작). 가상 v2와의 차이로 실제 체결 비용을 잰다 (docs 7·23·25절)
+    # 매수 금액 = min(950만, 장부 현금, 계좌 매수 가능 금액)이라 돈이 모자라면 있는 만큼만 산다
+    {'strategy': 'overnight_etf.OvernightEtfV2', 'account': 'mock',
+     'capital': 10_000_000, 'budget': 0.95, 'max_positions': 1,
      'channel': 'MOCK_SLACK_CHANNEL'},
     # 그림자: 위와 같은 로직을 가상 장부에서
     {'strategy': 'close_reversal.CloseReversal', 'account': 'paper',

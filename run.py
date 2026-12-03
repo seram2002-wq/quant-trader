@@ -306,6 +306,9 @@ def main():
     # 'order': 1인 전략은 모의투자 뒤에 (종목이 많은 실험 장부가 모의투자 판단을 늦추지 않게)
     specs = sorted(config.STRATEGIES, key=lambda s: (s.get('order', 0), s['account'] != 'paper'))
     runners = [Runner(spec, client, quotes) for spec in specs]
+    mocks = [r.broker for r in runners if isinstance(r.broker, MockBroker)]
+    for b in mocks:                                  # 한 모의 계좌를 나눠 쓰는 장부끼리 서로의 종목을 안다
+        b.peers = [x for x in mocks if x is not b]
 
     if '--check' in sys.argv:
         for r in runners:

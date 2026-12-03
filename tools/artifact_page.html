@@ -632,8 +632,18 @@
     if (AVATAR[person]) i.src = AVATAR[person];
     return i;
   };
-  const metaOf = (person) => (ok('strategy_edit') || []).find((x) => x.person === person)
-    || (ok('strategy') || []).find((x) => x.person === person);
+  // 한 사람이 모의 장부를 여러 개 돌릴 수 있어 사람 + 장부로 찾는다. 장부가 안 적힌 설명은 그 사람의 모든 장부에 쓴다
+  const metaOf = (person, book) => {
+    const edits = ok('strategy_edit') || [], base = ok('strategy') || [];
+    const is = (b) => (x) => x.person === person && (b ? x.book === b : !x.book);
+    const one = (b) => edits.find(is(b)) || base.find(is(b));
+    // 한 계좌를 나눠 쓰는 장부들은 랭킹에서 'A + B' 한 줄: 장부마다 설명이 있으면 이어 붙인다
+    const parts = (book || '').split(' + ').map(one).filter(Boolean);
+    const merged = parts.length > 1 && Object.fromEntries(['person', 'strategy', 'logic', 'entry', 'exit', 'risk', 'source']
+      .map((k) => [k, k === 'person' ? person : [...new Set(parts.map((m) => m[k]))].join(k === 'strategy' ? ' + ' : ' / ')]));
+    return one(book) || merged || edits.find(is()) || base.find(is());
+  };
+  const inspected = () => weekRows().find((x) => x.person === q.inspect && (!q.inspectBook || x.book === q.inspectBook));
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   dash.calc('rank_change', {
@@ -690,6 +700,7 @@
   const openInspector = (r) => {
     const rows = weekRows();
     q.inspect = r.person;
+    q.inspectBook = r.book;
     const rank = +r.rank, last = rows.length >= 4 && rank === rows.length;
     const pairs = [['#act-copy', rank !== 1], ['#act-star', rank === 1 || last || starred(r.person)],
                    ['#act-unstar', rank === 1 || last || !starred(r.person)], ['#act-bot', !last]];
@@ -859,8 +870,8 @@
   });
 
   dash.draw('inspector', (box) => {
-    const r = weekRows().find((x) => x.person === q.inspect);
-    const m = metaOf(q.inspect);
+    const r = inspected();
+    const m = metaOf(q.inspect, q.inspectBook);
     box.replaceChildren();
     if (!r) { box.textContent = '—'; return; }
     const head = el('div', 'rk-name');
@@ -926,8 +937,8 @@
   document.querySelectorAll('#rk-modal').forEach((m) => m.addEventListener('click', (ev) => { if (ev.target === m) closeModal(); }));
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeModal(); });
   document.querySelectorAll('#act-copy').forEach((b) => b.addEventListener('click', () => {
-    const r = weekRows().find((x) => x.person === q.inspect) || {};
-    const m = metaOf(q.inspect) || {};
+    const r = inspected() || {};
+    const m = metaOf(q.inspect, q.inspectBook) || {};
     const text = JSON.stringify({ person: r.person, book: r.book, week: r.week, weekly_return_pct: num(r.ret), pnl: num(r.pnl),
                                   strategy: m.strategy, logic: m.logic, entry: m.entry, exit: m.exit, risk: m.risk }, null, 2);
     navigator.clipboard.writeText(text).then(() => toast('toast-copied'), () => toast('toast-copyfail'));
@@ -944,7 +955,7 @@
   document.querySelectorAll('#act-star').forEach((b) => b.addEventListener('click', () => setStar(true)));
   const FIELDS = ['strategy', 'logic', 'entry', 'exit', 'risk'];
   document.querySelectorAll('#act-edit').forEach((b) => b.addEventListener('click', () => {
-    const m = metaOf(q.inspect) || {};
+    const m = metaOf(q.inspect, q.inspectBook) || {};
     FIELDS.forEach((f) => document.querySelectorAll(`#st-${f}`).forEach((e) => { e.value = m[f] || ''; }));
     document.querySelectorAll('#strategy-form').forEach((f) => { f.hidden = false; });
   }));
@@ -953,11 +964,11 @@
   }));
   document.querySelectorAll('#strategy-form').forEach((f) => f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const row = { person: q.inspect, at: new Date().toISOString() };
+    const row = { person: q.inspect, book: q.inspectBook || '', at: new Date().toISOString() };
     FIELDS.forEach((k) => { row[k] = ((f.querySelector(`#st-${k}`) || {}).value || '').trim(); });
     try {
       const db = await claude.use('db');
-      await db.doc(`data/team/strategy/${pid(q.inspect)}`).set(row);
+      await db.doc(`data/team/strategy/${pid(q.inspectBook ? `${q.inspect}|${q.inspectBook}` : q.inspect)}`).set(row);
       f.hidden = true;
     } catch { toast('toast-fail'); }
   }));

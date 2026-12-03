@@ -8,6 +8,7 @@ FRESH초보다 오래됐으면 다시 만든다 (장 마감 뒤에는 팀원 종
 손익은 장부 기록 기준: 실현 손익 + 들고 있는 종목의 (그 분 종가 × 수량 - 매수 금액).
 전날부터 들고 온 종목은 매입가 기준이라 밤사이 움직임도 들어간다 (슬랙 잔고판의 '오늘'과 같은 기준).
 """
+import importlib
 import json
 import os
 import re
@@ -32,7 +33,7 @@ import config                                        # noqa: E402
 from tools.team_export import books as list_books    # noqa: E402
 from trader.paper_broker import TRADE_FIELDS         # noqa: E402
 
-DATA = ROOT / 'data'
+DATA = Path(os.getenv('QT_DATA') or ROOT / 'data')     # tools/personal.py와 같은 환경 변수
 INDEX = '069500'                                     # KODEX 200
 TEAM = Path(os.getenv('TEAM_DIR', '').strip() or ROOT / 'no_team')   # 구글 드라이브 공유 폴더 (tools/team_export.py)
 ME = os.getenv('TEAM_NAME', '').strip() or '나'
@@ -41,7 +42,7 @@ ME = os.getenv('TEAM_NAME', '').strip() or '나'
 def source(person):
     """(자료 폴더, [(장부, 이름, 자금, 계좌)]). 나는 이 PC의 data/, 팀원은 공유 폴더의 그 사람 폴더"""
     if person in ('', ME):
-        bs = list_books(config.STRATEGIES)
+        bs = list_books(importlib.reload(config).STRATEGIES)   # 서버를 며칠 켜 둬도 새로 넣은 장부가 보이게
         return DATA, [(b['book'], b['label'], b['capital'], b['account']) for b in bs]
     root = TEAM / person
     bs = json.loads((root / 'books.json').read_text(encoding='utf-8'))
@@ -204,18 +205,32 @@ def week_rows(entries, week=None):
     return {'weeks': weeks, 'week': week, 'rows': rows}
 
 
+def merge_mock(parts):
+    """[(이름, 자금, 총자산 표, 매매 기록)] 한 모의 계좌를 나눠 쓰는 장부들 → 한 줄 (같은 돈이라 자금은 한 번만)
+    총자산 = 자금 + 장부마다 (그날 총자산 - 그 장부 자금). 아직 기록이 없는 날의 장부는 손익 0"""
+    if len(parts) <= 1:
+        return parts
+    cap = max(c for _, c, _, _ in parts)
+    days = sorted({d for *_, eq, _ in parts for d in eq['day']})
+    total = cap + sum(eq.set_index('day')['equity'].reindex(days).ffill().fillna(c) - c for _, c, eq, _ in parts)
+    return [(' + '.join(n for n, *_ in parts), cap, pd.DataFrame({'day': days, 'equity': total.values}),
+             pd.concat([t for *_, t in parts], ignore_index=True))]
+
+
+def mock_books(person):
+    """[(이름, 자금, 총자산 표, 매매 기록)] 그 사람의 모의 장부. 한 사람 = 모의 계좌 하나라서 여러 개면 합친다"""
+    root, parts = TEAM / person, []
+    for b in json.loads((root / 'books.json').read_text(encoding='utf-8')):
+        path = root / b['book'] / 'equity.csv'
+        if b['account'] == 'mock' and path.exists():
+            parts.append((b['label'], b['capital'], pd.read_csv(path, dtype={'day': str}), trades(b['book'], root)))
+    return merge_mock(parts)
+
+
 def ranking(week=None):
-    """주간 랭킹: 공유 폴더의 모든 사람(나 포함)의 모의 장부"""
-    entries = []
-    for person in people():                          # 내 것도 공유 폴더에 내보낸 기록으로 (팀원과 같은 기준)
-        root = TEAM / person
-        for b in json.loads((root / 'books.json').read_text(encoding='utf-8')):
-            book, label, cap = b['book'], b['label'], b['capital']
-            path = root / book / 'equity.csv'
-            if b['account'] == 'mock' and path.exists():
-                eq = pd.read_csv(path, dtype={'day': str})
-                entries.append((person, label, cap, eq, trades(book, root)))
-    return week_rows(entries, week)
+    """주간 랭킹: 공유 폴더의 모든 사람(나 포함)의 모의 계좌, 사람마다 한 줄"""
+    # 내 것도 공유 폴더에 내보낸 기록으로 (팀원과 같은 기준)
+    return week_rows([(person, *x) for person in people() for x in mock_books(person)], week)
 
 
 # 팀 전광판(claude.ai 아티팩트)을 이 PC에서: 같은 화면(artifact_page.html)에 같은 자료(data/artifact), 저장은 이 PC 파일에

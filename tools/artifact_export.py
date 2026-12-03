@@ -17,7 +17,6 @@
 팀원 저장소에는 분봉 저장이 없어서. 내 PC 전광판도 같은 data/minute을 씀)
 """
 import csv
-import json
 import sys
 from datetime import datetime
 
@@ -57,17 +56,10 @@ def write(name, fields, rows):
 
 
 def equity_daily():
-    """모의 장부의 날짜별 장 마감 총자산 (team_export가 그날 남긴 줄). 화면이 월요일 시작 자산 대비로 그린다"""
-    rows = []
-    for person in d.people():
-        root = d.TEAM / person
-        for b in json.loads((root / 'books.json').read_text(encoding='utf-8')):
-            path = root / b['book'] / 'equity.csv'
-            if b['account'] == 'mock' and path.exists():
-                with open(path, encoding='utf-8') as f:
-                    rows += [{'person': person, 'book': b['label'], 'day': r['day'], 'equity': round(float(r['equity']))}
-                             for r in csv.DictReader(f)]
-    return rows
+    """모의 계좌의 날짜별 장 마감 총자산 (랭킹과 같은 줄: 한 사람의 모의 장부는 합침). 화면이 월요일 시작 자산 대비로 그린다"""
+    return [{'person': person, 'book': label, 'day': day, 'equity': round(float(e))}
+            for person in d.people() for label, _, eq, _ in d.mock_books(person)
+            for day, e in zip(eq['day'], eq['equity'])]
 
 
 def run(log=print):
