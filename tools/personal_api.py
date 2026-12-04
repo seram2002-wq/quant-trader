@@ -156,6 +156,8 @@ def team(request: Request):
     page = dashboard.team_page().decode('utf-8')
     page = re.sub(r'<p class="local-note">.*?</p>', lambda _: TEAM_NOTE, page, count=1, flags=re.S)
     st = request.state
+    if st.role == 'owner':                           # 주인만 여는 개인 장부 페이지로 가는 링크
+        page = page.replace('>로그아웃</button></form>', '>로그아웃</button></form> <a href="/" style="font-size:12px;margin-left:6px">내 장부</a>', 1)
     me = json.dumps({'id': uid(st.user), 'person': st.person, 'owner': st.role == 'owner'}, ensure_ascii=False)
     me = me.replace('<', r'\u003c')                 # 이름에 </script>가 있어도 스크립트를 못 끊게
     # 화면이 누구인지 알게 (team_local.html의 흉내 스크립트보다 먼저 실행)
@@ -294,7 +296,7 @@ def login_screen(msg='', email='', status=200, ok=False):
 @app.get('/login', include_in_schema=False)
 def login_page(request: Request):
     if auth.session_user(request.cookies.get(COOKIE)):
-        return RedirectResponse('/', 303)
+        return RedirectResponse('/team', 303)
     done = request.query_params.get('reset')
     return login_screen('비밀번호를 바꿨습니다. 새 비밀번호로 로그인하세요' if done else '', ok=True)
 
@@ -307,7 +309,7 @@ async def login(request: Request):
     except auth.AuthError as ex:
         log.info('로그인 실패 : %s (%s)', auth.normalize(f.get('email')), request.client.host if request.client else '-')
         return login_screen(str(ex), f.get('email', ''), 401)
-    r = RedirectResponse('/', 303)
+    r = RedirectResponse('/team', 303)              # 로그인하면 누구나 팀 전광판부터 (주인은 위쪽 '내 장부' 링크로)
     r.set_cookie(COOKIE, token, max_age=auth.SESSION_DAYS * 86400, httponly=True, samesite='lax',
                  secure=os.getenv('AUTH_SECURE_COOKIE') == '1')
     return r

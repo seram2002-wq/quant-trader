@@ -198,7 +198,8 @@ class Api(Base):
     def test_login_cookie_then_logout(self):
         self.assertEqual(self.login('wrong password').status_code, 401)
         r = self.login()
-        self.assertEqual(r.status_code, 303)
+        self.assertEqual((r.status_code, r.headers['location']), (303, '/team'))   # 로그인하면 팀 전광판부터
+        self.assertIn('margin-left:6px">내 장부</a>', self.c.get('/team').text)              # 주인은 개인 장부로 가는 링크
         cookie = r.headers['set-cookie'].lower()
         self.assertIn('httponly', cookie)
         self.assertIn('samesite=lax', cookie)
