@@ -22,6 +22,12 @@ class WhatIf(unittest.TestCase):
         self.assertIsNone(whatif.exit_price(path, 100, 0.03))               # 안 닿으면 실제 그대로
         self.assertEqual(whatif.exit_price([(100, 104, 99)], 100, 0.03), 103)
 
+    def test_profile_by_strategy_name(self):
+        self.assertIn('late1', whatif.profile('가상·급등주 첫 1분 v1'))
+        self.assertIn('stop8', whatif.profile('모의·모멘텀 120일/10종목'))
+        self.assertEqual(whatif.profile('수동매매'), whatif.DEFAULT)
+        self.assertTrue(all(k in whatif.SCENARIOS for _, keys in whatif.PROFILES for k in keys))
+
     def test_pairs_fifo_and_partial_sells(self):
         t = pd.DataFrame([
             {'day': '20261201', 'hhmm': '0901', 'side': 'BUY', 'code': 'A', 'qty': 10},

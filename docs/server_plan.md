@@ -64,7 +64,7 @@
 
 ## 팀 전광판 기능 (12-03)
 - 내 보드 맨 앞, 말풍선·전략 설명은 자기 것만 (`users.person`, `add_user name`)
-- 내 복기 탭: '만약에'(손절 -2%·-3%, 익절 +3%, 15분 늦게 사기; `tools/whatif.py` → `data/artifact/whatif.csv`, 서버가 본인 것만), 거래별 메모(본인만, `data/users/<uid>/memos`)
+- 내 복기 탭: '만약에'(장부 이름으로 전략을 보고 시나리오를 자동으로: `whatif.PROFILES`, 급등주 1·3분 늦게·손절 -1%, 반전 익절 +1·2%, 밤사이, 모멘텀 손절 -5·-8%, 그 밖은 예전 넷; 요약은 장부별, 볼 시나리오는 화면에서 켜고 끔(브라우저에 기억); `tools/whatif.py` → `data/artifact/whatif.csv`, 서버가 본인 것만), 거래별 메모(본인만, `data/users/<uid>/memos`)
 - GPT 주간 복기: 서버에서 (`tools/gpt_review.py`, 금요일 22:00 `deploy/gpt-review.timer`). 서버 `.env`에 복기 전용 OpenAI 키(사용 한도 걸고) — "키는 윈도우에만"의 예외. 결과는 서버 `data/reviews/<uid>/<주>.json`, 본인만 봄. 살 때 GPT 근거는 owner만 (주인 PC 기록). 주간 복기·이유 찾기 모두 그 사람·장부의 전략 설명(`strategy_meta.json` + 화면에서 고친 것)을 기준으로
 - 거래별 이유 찾기: 내 복기 → 거래와 메모에서 누른 거래만 열림. 차트(`/team/mine/bars?key=`, 본인 거래만) + GPT 설명(`POST /team/mine/explain`, `gpt_review.explain`). 한 번 만든 설명은 `data/reviews/<uid>/explain/`에 저장, 한 사람 하루 5번·서버 하루 30번. nginx는 이 주소만 120초 기다림
 

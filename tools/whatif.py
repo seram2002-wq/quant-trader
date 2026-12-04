@@ -2,10 +2,11 @@
 
     python -m tools.whatif          세람 거래로 결과 몇 줄 보기 (자료 파일은 tools/artifact_export.py가 whatif.csv로 씀)
 
-시나리오 (같은 수량, 수수료·세금은 빼고 가격만 → 모든 시나리오가 같은 기준)
-    stop2 / stop3   산 다음 분부터 판 분 전까지, 산 값보다 2% / 3% 내려가면 그 값에 판다 (시가가 이미 아래면 시가)
-    take3           같은 구간에서 3% 올라가면 그 값에 판다 (시가가 이미 위면 시가)
-    late15          15분 늦게 산다 (그 분봉 종가), 파는 건 실제 그대로. 15분 뒤가 판 시각 이후거나 장이 끝났으면 빈 칸
+시나리오 (같은 수량, 수수료·세금은 빼고 가격만 → 모든 시나리오가 같은 기준). 장부 이름으로 전략을 보고 맞는 것만 계산 (PROFILES)
+    stopN   산 다음 분부터 판 분 전까지, 산 값보다 N% 내려가면 그 값에 판다 (시가가 이미 아래면 시가)
+    takeN   같은 구간에서 N% 올라가면 그 값에 판다 (시가가 이미 위면 시가)
+    lateN   N분 늦게 산다 (그 분봉 종가), 파는 건 실제 그대로. N분 뒤가 판 시각 이후거나 장이 끝났으면 빈 칸
+csv의 scenarios 칸 = 그 거래에 해당하는 시나리오 (그 밖의 칸은 늘 빈 칸)
 들고 있던 날 중 분봉이 없는 날이 끼면 그 거래의 손절·익절은 빈 칸 (모르는 걸 0으로 채우지 않음).
 장이 열린 날은 data/minute에 그날 폴더가 있는 날로 본다 (run.py가 매일 장 마감 뒤 받음).
 """
@@ -13,10 +14,27 @@ import sys
 
 from tools import dashboard as d
 
-SCENARIOS = {'stop2': ('손절 -2%', -0.02), 'stop3': ('손절 -3%', -0.03), 'take3': ('익절 +3%', 0.03),
-             'late15': ('15분 늦게 사기', None)}
+SCENARIOS = {  # 이름: (화면 이름, 손절·익절 비율 또는 늦게 사는 분)
+    'stop1': ('손절 -1%', -0.01), 'stop2': ('손절 -2%', -0.02), 'stop3': ('손절 -3%', -0.03),
+    'stop5': ('손절 -5%', -0.05), 'stop8': ('손절 -8%', -0.08),
+    'take1': ('익절 +1%', 0.01), 'take2': ('익절 +2%', 0.02), 'take3': ('익절 +3%', 0.03), 'take5': ('익절 +5%', 0.05),
+    'take10': ('익절 +10%', 0.10), 'take15': ('익절 +15%', 0.15),
+    'late1': ('1분 늦게 사기', 1), 'late3': ('3분 늦게 사기', 3), 'late5': ('5분 늦게 사기', 5), 'late15': ('15분 늦게 사기', 15),
+}
+# 장부 이름에 든 말 → 그 전략에 맞는 시나리오 (위에서부터 처음 맞는 것). 보유 기간·변동 크기에 맞춤
+PROFILES = [
+    ('급등주', ['stop1', 'stop2', 'take3', 'take5', 'late1', 'late3']),        # 첫 1분 진입, 몇십 분 보유
+    ('장 마감 반전', ['stop1', 'stop2', 'take1', 'take2', 'late5']),          # 14:31 사서 15:15 팖
+    ('밤사이', ['stop2', 'stop3', 'take2', 'take3']),                         # 마감 전 사서 다음 날 아침 팖
+    ('모멘텀', ['stop5', 'stop8', 'take10', 'take15']),                       # 몇 주 보유
+]
+DEFAULT = ['stop2', 'stop3', 'take3', 'late15']
 FIELDS = ['person', 'week', 'book', 'code', 'name', 'key', 'buy_day', 'buy_hhmm', 'sell_day', 'sell_hhmm', 'qty', 'buy',
-          'sell', 'actual'] + list(SCENARIOS)
+          'sell', 'actual', 'scenarios'] + list(SCENARIOS)
+
+
+def profile(book):
+    return next((keys for word, keys in PROFILES if word in book), DEFAULT)
 
 
 def minutes(hhmm):
@@ -76,13 +94,13 @@ def exit_price(bars, buy, move):
     return None
 
 
-def late_buy(root, code, b_day, b_hm, s_day, s_hm, cache):
+def late_buy(root, code, b_day, b_hm, s_day, s_hm, cache, mins=15):
     if (b_day, code) not in cache:
         cache[b_day, code] = d.bars(b_day, code, root)
     b = cache[b_day, code]
     if b is None:
         return None
-    t = minutes(b_hm) + 15
+    t = minutes(b_hm) + mins
     later = b[b['hhmm'] >= f'{t // 60:02d}{t % 60:02d}']
     if later.empty or (s_day == b_day and later['hhmm'].iloc[0] >= s_hm):
         return None
@@ -107,10 +125,14 @@ def rows(persons=None, log=print):
                      'key': f"{person}|{label}|{b['code']}|{b['day']}{b['hhmm']}",
                      'buy_day': b['day'], 'buy_hhmm': b['hhmm'], 'sell_day': s['day'], 'sell_hhmm': s['hhmm'],
                      'qty': qty, 'buy': buy, 'sell': sell, 'actual': pct(buy, sell)}
+                keys = profile(label)
+                r['scenarios'] = ' '.join(keys)
+                r.update({k: '' for k in SCENARIOS})
                 path = hold_bars(*args)
-                for k, (_, move) in SCENARIOS.items():
-                    if move is None:
-                        late = late_buy(*args)
+                for k in keys:
+                    move = SCENARIOS[k][1]
+                    if k.startswith('late'):
+                        late = late_buy(*args, mins=move)
                         r[k] = '' if late is None else pct(late, sell)
                     elif path is None:
                         r[k] = ''
@@ -123,4 +145,4 @@ def rows(persons=None, log=print):
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     for r in rows([d.ME])[-10:]:
-        print(r['sell_day'], r['name'], r['actual'], {k: r[k] for k in SCENARIOS})
+        print(r['sell_day'], r['name'], r['actual'], {k: r[k] for k in r['scenarios'].split()})

@@ -60,6 +60,9 @@
   .qt-table .qt-l { text-align: left; }
   .qt-btn { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--color-border-line); border-radius: 6px; background: none; color: inherit; cursor: pointer; white-space: nowrap; }
   .qt-btn:disabled { opacity: .6; cursor: wait; }
+  .qt-chip { margin: 0 4px 4px 0; border-radius: 999px; color: var(--color-fg-muted); }
+  .qt-chip[aria-pressed="true"] { color: inherit; border-color: currentColor; font-weight: var(--cds-font-weight-medium); }
+  .qt-table td.qt-na { color: var(--color-fg-muted); }
   .qt-table td[colspan] { white-space: normal; padding: 12px 8px 16px; line-height: 1.6; max-width: 0; }
   .qt-table td[colspan] details { margin: 8px 0; }
   .qt-table td[colspan] summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
@@ -291,8 +294,10 @@
     <div class="qt-panel">
       <h2>만약에: 규칙이 달랐다면</h2>
       <p class="qt-note">끝난 거래마다 같은 수량으로 다시 계산했습니다. 수수료·세금은 빼고 가격만 봅니다. 분봉이 없어 계산 못 한 거래는 그 줄에서 빠집니다.
+        시나리오는 장부의 전략에 맞춰 자동으로 정해집니다 (급등주는 1분 늦게·손절 -1%, 모멘텀은 손절 -8% 같은 식). 보고 싶은 것만 눌러 켜 두세요. 아래 거래 표도 같이 바뀝니다.
         한 주 결과는 운이 크니, 여러 주 같은 방향일 때만 백테스트로 확인해 보세요.</p>
       <div class="qt-bar"><label>주 <select class="dash-select" data-draw="my-weeks" aria-label="복기할 주"></select></label></div>
+      <div class="qt-bar" role="group" aria-label="볼 시나리오" data-draw="my-scen" data-source="mine_whatif"></div>
       <div data-draw="my-summary" data-source="mine_whatif"></div>
     </div>
     <div class="qt-panel">
@@ -328,7 +333,7 @@
   window.qtColor = (i) => dash.colors[i % dash.colors.length];
   const ALL = ['lede', 'tabs', 'days', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
                'v3-rows', 'v3-empty', 'effect', 'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
-               'inspector', 'my-weeks', 'my-summary', 'my-gpt', 'my-trades'];
+               'inspector', 'my-weeks', 'my-scen', 'my-summary', 'my-gpt', 'my-trades'];
   window.qtRedraw = () => { window.qtSections(); ALL.forEach((n) => dash.draw(n)); };
 
   // 섹션 보이기 (그림 밖에서는 hidden만 바꾼다)
@@ -1011,7 +1016,17 @@
 <script>
   // 내 복기 (VM 서버에서만): 만약에 요약 + 거래별 메모
   const q = window.QT, ok = window.qtOk;
-  const NAMES = { stop2: '손절 -2%', stop3: '손절 -3%', take3: '익절 +3%', late15: '15분 늦게 사기' };
+  // tools/whatif.py의 SCENARIOS와 같은 이름·순서. 거래마다 맞는 것은 r.scenarios (장부 전략으로 정해짐)
+  const NAMES = { stop1: '손절 -1%', stop2: '손절 -2%', stop3: '손절 -3%', stop5: '손절 -5%', stop8: '손절 -8%',
+                  take1: '익절 +1%', take2: '익절 +2%', take3: '익절 +3%', take5: '익절 +5%', take10: '익절 +10%', take15: '익절 +15%',
+                  late1: '1분 늦게 사기', late3: '3분 늦게 사기', late5: '5분 늦게 사기', late15: '15분 늦게 사기' };
+  const has = (r, k) => (r.scenarios || '').split(' ').includes(k);
+  // 내 거래에 있는 시나리오 중 켜 둔 것 (브라우저에 기억, 처음엔 모두)
+  const SCEN_KEY = 'qt-my-scenarios';
+  const allScen = () => Object.keys(NAMES).filter((k) => (ok('mine_whatif') || []).some((r) => has(r, k)));
+  let scenOff = [];
+  try { scenOff = JSON.parse(localStorage.getItem(SCEN_KEY) || '[]'); } catch { /* 저장소 없음: 모두 켬 */ }
+  const shownScen = (rows) => Object.keys(NAMES).filter((k) => !scenOff.includes(k) && rows.some((r) => has(r, k)));
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const pidOf = (name) => 'p-' + btoa(String.fromCharCode(...new TextEncoder().encode(name))).replace(/\//g, '_').replace(/=+$/, '');
   const mineRows = () => (ok('mine_whatif') || []).filter((r) => r.week === q.myWeek);
@@ -1020,7 +1035,7 @@
     const v = r[k];
     if (v == null || v === '') return null;
     const qty = +r.qty, buy = +r.buy, sell = +r.sell, f = 1 + +v / 100;
-    return k === 'late15' ? qty * (sell - sell / f) : qty * buy * (f - 1);
+    return k.startsWith('late') ? qty * (sell - sell / f) : qty * buy * (f - 1);
   };
 
   dash.draw('my-weeks', (sel) => {
@@ -1029,7 +1044,22 @@
     if (!q.myWeek || !weeks.includes(q.myWeek)) q.myWeek = weeks[0] || null;
     sel.replaceChildren(...weeks.map((w) => new Option(`${window.qtDate(w)} 주`, w)));
     sel.value = q.myWeek || '';
-    sel.onchange = () => { q.myWeek = sel.value; ['my-summary', 'my-gpt', 'my-trades'].forEach((n) => dash.draw(n)); };
+    sel.onchange = () => { q.myWeek = sel.value; ['my-scen', 'my-summary', 'my-gpt', 'my-trades'].forEach((n) => dash.draw(n)); };
+  });
+
+  dash.draw('my-scen', (box) => {
+    if (!window.QT_USER) return;
+    const on = shownScen(ok('mine_whatif') || []);
+    box.replaceChildren(mk('span', 'qt-note', '볼 시나리오'), ...allScen().map((k) => {
+      const b = mk('button', 'qt-btn qt-chip', NAMES[k]);
+      b.setAttribute('aria-pressed', String(on.includes(k)));
+      b.onclick = () => {
+        scenOff = scenOff.includes(k) ? scenOff.filter((x) => x !== k) : [...scenOff, k];
+        try { localStorage.setItem(SCEN_KEY, JSON.stringify(scenOff)); } catch { /* 이번 화면에서만 */ }
+        ['my-scen', 'my-summary', 'my-trades'].forEach((n) => dash.draw(n));
+      };
+      return b;
+    }));
   });
 
   dash.draw('my-summary', (box) => {
@@ -1042,18 +1072,24 @@
     }
     const t = mk('table', 'qt-table');
     const head = mk('tr');
-    ['시나리오', '계산된 거래', '실제 손익', '만약 손익', '차이', '나아진 거래'].forEach((h, i) => head.append(mk('th', i ? null : 'qt-l', h)));
+    ['장부', '시나리오', '계산된 거래', '실제 손익', '만약 손익', '차이', '나아진 거래'].forEach((h, i) => head.append(mk('th', i < 2 ? 'qt-l' : null, h)));
     t.append(head);
-    Object.entries(NAMES).forEach(([k, name]) => {
-      const done = rows.filter((r) => wonOf(r, k) != null);
-      const real = done.reduce((a, r) => a + +r.qty * (+r.sell - +r.buy), 0);
-      const what = done.reduce((a, r) => a + wonOf(r, k), 0);
-      const better = done.filter((r) => +r[k] > +r.actual).length;
-      const tr = mk('tr');
-      tr.append(mk('td', 'qt-l', name), mk('td', null, `${done.length} / ${rows.length}`),
-                mk('td', window.qtSign(real), window.qtWon(real)), mk('td', window.qtSign(what), window.qtWon(what)),
-                mk('td', window.qtSign(what - real), window.qtWon(what - real)), mk('td', null, `${better}건`));
-      t.append(tr);
+    const keys = shownScen(rows);
+    if (!keys.length) { box.textContent = '켜 둔 시나리오가 없습니다. 위에서 골라 주세요.'; return; }
+    // 장부(전략)마다 따로: 장부끼리는 시나리오도 거래도 달라 합치면 비교가 안 됨
+    [...new Set(rows.map((r) => r.book))].sort().forEach((book) => {
+      const mine = rows.filter((r) => r.book === book);
+      keys.filter((k) => mine.some((r) => has(r, k))).forEach((k, n) => {
+        const done = mine.filter((r) => wonOf(r, k) != null);
+        const real = done.reduce((a, r) => a + +r.qty * (+r.sell - +r.buy), 0);
+        const what = done.reduce((a, r) => a + wonOf(r, k), 0);
+        const better = done.filter((r) => +r[k] > +r.actual).length;
+        const tr = mk('tr');
+        tr.append(mk('td', 'qt-l', n ? '' : `${book} (${mine.length}건)`), mk('td', 'qt-l', NAMES[k]), mk('td', null, `${done.length} / ${mine.length}`),
+                  mk('td', window.qtSign(real), window.qtWon(real)), mk('td', window.qtSign(what), window.qtWon(what)),
+                  mk('td', window.qtSign(what - real), window.qtWon(what - real)), mk('td', null, `${better}건`));
+        t.append(tr);
+      });
     });
     box.replaceChildren(t);
   });
@@ -1172,7 +1208,8 @@
     const t = mk('table', 'qt-table');
     const head = mk('tr');
     const shows = [];
-    const cols = ['', '판 날', '종목', '장부', '실제', ...Object.values(NAMES), '메모'];
+    const keys = shownScen(rows);
+    const cols = ['', '판 날', '종목', '장부', '실제', ...keys.map((k) => NAMES[k]), '메모'];
     cols.forEach((h, i) => head.append(mk('th', i < 4 || h === '메모' ? 'qt-l' : null, h)));
     t.append(head);
     rows.forEach((r) => {
@@ -1192,7 +1229,10 @@
       bcell.append(btn);
       tr.append(bcell, mk('td', 'qt-l', `${window.qtDate(r.sell_day).slice(5)} ${r.sell_hhmm.slice(0, 2)}:${r.sell_hhmm.slice(2)}`),
                 mk('td', 'qt-l', r.name), mk('td', 'qt-l', r.book), mk('td', window.qtSign(r.actual), window.qtPct(+r.actual)));
-      Object.keys(NAMES).forEach((k) => tr.append(r[k] === '' || r[k] == null ? mk('td', null, '—') : mk('td', window.qtSign(r[k]), window.qtPct(+r[k]))));
+      keys.forEach((k) => {
+        if (!has(r, k)) { const c = mk('td', 'qt-na', '·'); c.title = '이 장부 전략에는 없는 시나리오'; tr.append(c); return; }
+        tr.append(r[k] === '' || r[k] == null ? mk('td', null, '—') : mk('td', window.qtSign(r[k]), window.qtPct(+r[k])));
+      });
       const cell = mk('td', 'qt-l');
       const input = mk('input');
       Object.assign(input, { type: 'text', maxLength: 200, value: memos[r.key] || '', placeholder: '예: 뉴스 보고 들어감' });

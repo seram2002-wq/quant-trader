@@ -22,7 +22,7 @@ OUT = personal.ROOT / 'data' / 'reviews'
 LIMIT = 10
 SYSTEM = ('당신은 한국 주식 단기 매매를 함께 복기하는 코치입니다. 주어진 한 사람의 한 주 거래, 규칙이 달랐다면의 계산, '
           '본인이 쓴 메모만 근거로 씁니다. 그 사람이 적은 전략 설명이 있으면 그 전략의 규칙과 의도에 비춰 평가하고, '
-          '다른 사람의 매매 방식을 기준으로 삼지 마세요. 한 주는 표본이 작으니 단정하지 말고, 숫자를 인용하세요. '
+          '다른 사람의 매매 방식을 기준으로 삼지 마세요. 장부가 여럿이면 장부(전략)별로 나눠 말하세요. 한 주는 표본이 작으니 단정하지 말고, 숫자를 인용하세요. '
           '로직 수정 아이디어는 바로 바꿀 규칙이 아니라 과거 자료로 검증할 가설로, 검증 방법과 함께 제시하세요. 한국어로.')
 SCHEMA = {
     'type': 'object',
@@ -47,7 +47,7 @@ def won(r, k):
     if v in (None, ''):
         return None
     qty, buy, sell, f = float(r['qty']), float(r['buy']), float(r['sell']), 1 + float(v) / 100
-    return qty * (sell - sell / f) if k == 'late15' else qty * buy * (f - 1)
+    return qty * (sell - sell / f) if k.startswith('late') else qty * buy * (f - 1)
 
 
 def gpt_reasons():
@@ -82,15 +82,17 @@ def strategy_text(person, book):
 
 def prompt(person, week, rows, memos, reasons):
     lines = [f'{person}의 {week[:4]}-{week[4:6]}-{week[6:]} 주 끝난 거래 {len(rows)}건 (수수료·세금 빼고 가격만)']
-    for book in sorted({r['book'] for r in rows}):
-        lines += ['', f'[전략 설명: 장부 {book}]', strategy_text(person, book) or '(적힌 설명 없음)']
-    lines += ['', '[만약에 합계]']
-    for k, (name, _) in whatif.SCENARIOS.items():
-        done = [r for r in rows if won(r, k) is not None]
-        real = sum(float(r['qty']) * (float(r['sell']) - float(r['buy'])) for r in done)
-        what = sum(won(r, k) for r in done)
-        better = sum(float(r[k]) > float(r['actual']) for r in done)
-        lines.append(f'- {name}: 계산된 {len(done)}건, 실제 {real:+,.0f}원 → 만약 {what:+,.0f}원 (나아진 거래 {better}건)')
+    for book in sorted({r['book'] for r in rows}):         # 장부(전략)마다 설명과 그 전략의 만약에 합계
+        mine = [r for r in rows if r['book'] == book]
+        lines += ['', f'[장부 {book}: {len(mine)}건]', '전략 설명:', strategy_text(person, book) or '(적힌 설명 없음)', '만약에 합계:']
+        for k, (name, _) in whatif.SCENARIOS.items():
+            done = [r for r in mine if won(r, k) is not None]
+            if not done:                             # 이 전략에 없는 시나리오
+                continue
+            real = sum(float(r['qty']) * (float(r['sell']) - float(r['buy'])) for r in done)
+            what = sum(won(r, k) for r in done)
+            better = sum(float(r[k]) > float(r['actual']) for r in done)
+            lines.append(f'- {name}: 계산된 {len(done)}건, 실제 {real:+,.0f}원 → 만약 {what:+,.0f}원 (나아진 거래 {better}건)')
     lines += ['', '[거래]']
     for r in sorted(rows, key=lambda r: r['sell_day'] + r['sell_hhmm']):
         alt = ', '.join(f"{n} {r[k]}%" for k, (n, _) in whatif.SCENARIOS.items() if r.get(k) not in (None, ''))
