@@ -21,7 +21,8 @@ ssh-keygen -t ed25519 -f $HOME\.ssh\qt_push -N '""' -C qt-push
 
 ## 1. 가입
 
-- https://www.oracle.com/cloud/free/ → 가입. **홈 리전은 나중에 못 바꾼다**: South Korea Central (Seoul) 또는 North (Chuncheon)
+- https://www.oracle.com/cloud/free/ → 가입. **홈 리전은 나중에 못 바꾼다**: South Korea Central (Seoul) 또는 North (Chuncheon).
+  12-04 가입 때는 한국 리전이 목록에 없어 **Japan Central (Osaka)** 로 함 (화면·자료 올리기만 하므로 지연 차이는 거의 없음)
 - 카드 확인(소액 승인 후 취소)이 있다. 유료 전환(Upgrade)은 하지 않는다 → Always Free 자원만 쓰면 돈이 안 나감
 
 ## 2. 서버 만들기
