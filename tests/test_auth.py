@@ -199,7 +199,8 @@ class Api(Base):
         self.assertEqual(self.login('wrong password').status_code, 401)
         r = self.login()
         self.assertEqual((r.status_code, r.headers['location']), (303, '/team'))   # 로그인하면 팀 전광판부터
-        self.assertIn('margin-left:6px">내 장부</a>', self.c.get('/team').text)              # 주인은 개인 장부로 가는 링크
+        self.assertIn('<a href="/">내 장부</a>', self.c.get('/team').text)              # 주인은 개인 장부로 가는 링크
+        self.assertIn('<a href="/team">팀 전광판</a>', self.c.get('/').text)            # 내 장부에서 팀으로 돌아가기
         cookie = r.headers['set-cookie'].lower()
         self.assertIn('httponly', cookie)
         self.assertIn('samesite=lax', cookie)
@@ -233,6 +234,7 @@ class Api(Base):
         self.assertEqual(r.status_code, 303)
         r = self.c.get('/', follow_redirects=False)
         self.assertEqual((r.status_code, r.headers['location']), (303, '/team'))
+        self.assertNotIn('내 장부</a>', self.c.get('/team').text)                       # 팀원에겐 개인 장부 링크 없음
         for path in ('/data', '/history', '/watch', '/reports', '/docs', '/openapi.json',
                      '/bars?code=069500&from=20261201&to=20261202', '/team/../data', '/teamx'):
             self.assertIn(self.c.get(path).status_code, (403, 404), path)

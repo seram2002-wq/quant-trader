@@ -75,8 +75,9 @@ def as_json(obj):
 
 
 @app.get('/', include_in_schema=False)
-def page():
-    return FileResponse(personal.PAGE, media_type='text/html; charset=utf-8')
+def page(request: Request):
+    html_ = personal.PAGE.read_text(encoding='utf-8')
+    return HTMLResponse(html_.replace('<body>', '<body>' + topbar(request.state, '/'), 1))
 
 
 @app.get('/data')
@@ -117,10 +118,23 @@ def me(request: Request):
 
 
 # ------------------------------------------------------------ 팀 전광판 (6블록)
-TEAM_NOTE = ('<p class="local-note">팀 전광판 · 자료는 주인 PC에서 모아 둔 것 (장 마감 뒤 갱신) '
-             '<form method="post" action="/logout" style="display:inline"><button style="font:inherit;font-size:12px;'
-             'padding:2px 8px;margin-left:8px;border:1px solid #c9ced8;border-radius:6px;background:none;color:inherit;'
-             'cursor:pointer">로그아웃</button></form></p>')
+TOPBAR_CSS = ('.qt-topbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;max-width:1280px;margin:0 auto 10px;'
+              'font:13px/1.4 system-ui,"Malgun Gothic",sans-serif;color:#6e6e73}'
+              '.qt-topbar a{color:inherit;text-decoration:none;padding:5px 12px;border-radius:999px}'
+              '.qt-topbar a:hover{background:rgba(127,127,127,.12)}'
+              '.qt-topbar a[aria-current=page]{background:rgba(127,127,127,.18);font-weight:600}'
+              '.qt-topbar .qt-sp{flex:1}.qt-topbar form{margin:0}'
+              '.qt-topbar button{font:inherit;font-size:12px;padding:3px 10px;margin:0;width:auto;border:1px solid rgba(127,127,127,.4);'
+              'border-radius:6px;background:none;color:inherit;cursor:pointer}')
+
+
+def topbar(state, here):
+    """모든 화면 맨 위의 같은 줄: 팀 전광판 · 내 장부(주인만) · 로그아웃. here는 지금 주소"""
+    links = [('/team', '팀 전광판')] + ([('/', '내 장부')] if state.role == 'owner' else [])
+    a = ''.join(f'<a href="{u}"{" aria-current=page" if u == here else ""}>{t}</a>' for u, t in links)
+    return (f'<style>{TOPBAR_CSS}</style><nav class="qt-topbar" aria-label="화면">{a}<span class="qt-sp"></span>'
+            '<span>자료는 주인 PC에서 장 마감 뒤 갱신</span>'
+            '<form method="post" action="/logout"><button>로그아웃</button></form></nav>')
 
 
 def uid(email):
@@ -154,10 +168,8 @@ def may_write(doc, data, state):
 def team(request: Request):
     """tools/dashboard.py와 같은 화면. 자료를 다시 만들지는 않는다 (VM에는 키도 쓰기 권한도 없음)"""
     page = dashboard.team_page().decode('utf-8')
-    page = re.sub(r'<p class="local-note">.*?</p>', lambda _: TEAM_NOTE, page, count=1, flags=re.S)
     st = request.state
-    if st.role == 'owner':                           # 주인만 여는 개인 장부 페이지로 가는 링크
-        page = page.replace('>로그아웃</button></form>', '>로그아웃</button></form> <a href="/" style="font-size:12px;margin-left:6px">내 장부</a>', 1)
+    page = re.sub(r'<p class="local-note">.*?</p>', lambda _: topbar(st, '/team'), page, count=1, flags=re.S)
     me = json.dumps({'id': uid(st.user), 'person': st.person, 'owner': st.role == 'owner'}, ensure_ascii=False)
     me = me.replace('<', r'\u003c')                 # 이름에 </script>가 있어도 스크립트를 못 끊게
     # 화면이 누구인지 알게 (team_local.html의 흉내 스크립트보다 먼저 실행)
