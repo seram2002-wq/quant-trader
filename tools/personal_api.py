@@ -277,12 +277,18 @@ async def form(request):
     return {k: v[0] for k, v in q.items()}
 
 
+LOGIN_FORM = (personal.ROOT / 'tools' / 'login_form.html').read_text(encoding='utf-8')
+
+
 def login_screen(msg='', email='', status=200, ok=False):
-    return screen('로그인', f'''<form method="post" action="/login"><h1>내 장부 로그인</h1>
-<label for="email">이메일</label>
-<input id="email" name="email" type="email" autocomplete="username" required value="{html.escape(email)}">
-<label for="pw">비밀번호</label><input id="pw" name="password" type="password" autocomplete="current-password" required>
-{message(msg, ok)}<button>로그인</button><p><a href="/forgot">비밀번호를 잊었어요</a></p></form>''', status)
+    """tools/login_form.html (틀리면 비밀번호 칸이 흔들리고 빨간 밑줄)"""
+    err = bool(msg) and not ok
+    page = (LOGIN_FORM.replace('__EMAILCLS__', 'is-up' if email else '')
+            .replace('__PWCLS__', 'is-err is-shake' if err else '')
+            .replace('__PWINVALID__', 'aria-invalid="true" aria-describedby="login-msg"' if err else '')
+            .replace('__MSGCLS__', ('is-on' if msg else '') + (' is-ok' if ok else ''))
+            .replace('__MSG__', html.escape(msg)).replace('__EMAIL__', html.escape(email)))   # 입력값은 마지막에
+    return screen('로그인', page, status)
 
 
 @app.get('/login', include_in_schema=False)
