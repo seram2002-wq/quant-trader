@@ -177,6 +177,25 @@ sudo tailscale funnel --bg 8080
 scp -i $HOME\.ssh\gcp_qt -r study@<IP>:quant-trader/data/auth study@<IP>:quant-trader/data/team_store.json study@<IP>:quant-trader/data/reviews D:\backup\qt\
 ```
 
+## 이사 뒤 운영 (12-05부터 이 구조)
+
+실제로는 `us-central1-c`, 코드는 `~/workspaces/quant-trader`(링크 `~/quant-trader`라 위 명령 그대로 됨).
+
+**화면·서버 코드를 고친 뒤** (윈도우에서 커밋·`git push` → 서버에서):
+```bash
+cd ~/quant-trader && git pull && sudo systemctl restart personal-api && systemctl is-active personal-api
+```
+- `requirements.txt`가 바뀌었으면 restart 전에 `.venv/bin/pip install -r requirements.txt`
+- `deploy/nginx-personal.conf`가 바뀌었으면 6번의 nginx 부분(`cp … && sudo nginx -t && sudo systemctl reload nginx`)
+- `deploy/*.service`·`*.timer`가 바뀌었으면 6번의 `cp`·`daemon-reload` 다시
+- 전광판 자료(CSV·JSON)만 바뀐 건 할 일 없음: `artifact_export.bat`이 평일 15:50·17:30·21:00에 올림
+
+**가끔 볼 것**
+- 올리기: 윈도우 `data\logs\artifact_export.log` 끝에 `받음 …개`
+- 서버 상태: `systemctl is-active personal-api nginx tailscaled gpt-review.timer; free -h | head -2`
+- 청구: 결제 → 보고서가 0원인지 (한 달에 한 번)
+- 90일 체험이 끝나기 전에 Activate full account
+
 ## 막히면
 
 - 인스턴스 만들기에서 e2-micro가 유료로 표시됨 → 리전이 us-west1/us-central1/us-east1인지, 디스크가 Standard인지

@@ -56,8 +56,8 @@
   - PC가 꺼져도 보여야 하면 클라우드 리눅스 또는 Firebase로 이사할지 결정
   - ✅ 점검표 통과, 다음 단계 결정
 
-- [ ] **9. PC가 꺼져도 열리게 (클라우드 리눅스로 이사)**
-  - 12-04 **Google Cloud e2-micro**(us-west1, Standard 디스크 30GB, 계속 무료)로 바꿈: 단계별 안내 `docs/cloud_setup.md`. Oracle은 예전 계정이 있어 새 가입이 막히고 그 계정 이름을 못 찾음
+- [x] **9. PC가 꺼져도 열리게 (클라우드 리눅스로 이사)** — 12-05 완료: GCP `us-central1-c` e2-micro(Standard 디스크, 스왑 2GB), 코드는 `~/workspaces/quant-trader`(링크 `~/quant-trader`), 계정·메모·복기 옮김, Funnel 주소 그대로, 휴대폰 LTE 확인, `push_server`로 218개 받음. 업데이트·운영은 `docs/cloud_setup.md` 끝
+  - 12-04 **Google Cloud e2-micro**(Standard 디스크 30GB, 계속 무료)로 바꿈: 단계별 안내 `docs/cloud_setup.md`. Oracle은 예전 계정이 있어 새 가입이 막히고 그 계정 이름을 못 찾음
   - (처음 계획) **Oracle Cloud Always Free** (A1 1 OCPU·6GB). 안내: `docs/oracle_setup.md`. 3~6블록을 그대로 다시: 사용자·SSH 키, clone·venv, `deploy/personal-api.service`, `deploy/nginx-personal.conf`, Tailscale Funnel
   - 공유 폴더 대신 윈도우가 밀어 올림: `artifact_export.bat` 끝에서 `tools/push_server.py` (tar.gz → ssh)로 `data/artifact`·장부 폴더·최근 분봉·GPT 기록·`results/journal.md`. 올리기 전용 SSH 키는 `authorized_keys`의 `command=`로 `deploy/receive.sh`(압축 풀기만, 일반 파일만)에 묶음
   - VM의 `data/auth/auth.db`·`data/team_store.json`(계정·메모)를 옮기고, 같은 주소를 쓰려면 VM의 Funnel을 끈 뒤 새 서버에서 켬
