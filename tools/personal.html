@@ -155,7 +155,7 @@ const getJSON = async url => {
   return r.json();
 };
 fetch('/me').then(r => r.ok ? r.json() : null).then(m => {      // 로그인 있는 서버에서만 로그아웃 버튼 (기존 8643 서버엔 /me 없음)
-  if (m && m.email && !document.querySelector('.qt-topbar')) { $('me').textContent = m.email; $('logout').hidden = false; }   // 서버 상단 바가 있으면 거기 로그아웃
+  if (m && m.email && !document.getElementById('qt-rail')) { $('me').textContent = m.email; $('logout').hidden = false; }   // 서버 메뉴 레일이 있으면 거기 로그아웃
 }).catch(() => {});
 const loaded = {};
 let histP = null;

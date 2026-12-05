@@ -199,8 +199,8 @@ class Api(Base):
         self.assertEqual(self.login('wrong password').status_code, 401)
         r = self.login()
         self.assertEqual((r.status_code, r.headers['location']), (303, '/team'))   # 로그인하면 팀 전광판부터
-        self.assertIn('<a href="/">내 장부</a>', self.c.get('/team').text)              # 주인은 개인 장부로 가는 링크
-        self.assertIn('<a href="/team">팀 전광판</a>', self.c.get('/').text)            # 내 장부에서 팀으로 돌아가기
+        self.assertIn('href="/"', self.c.get('/team').text)              # 주인은 개인 장부로 가는 링크
+        self.assertIn('href="/team"', self.c.get('/').text)            # 내 장부에서 팀으로 돌아가기
         cookie = r.headers['set-cookie'].lower()
         self.assertIn('httponly', cookie)
         self.assertIn('samesite=lax', cookie)
@@ -317,7 +317,8 @@ class Api(Base):
         with mock.patch.object(personal_api, 'FEEDBACK', self.dir / 'fb.json'):
             self.c.post('/login', data={'email': TEAM, 'password': PW})
             page = self.c.get('/team').text
-            self.assertIn('<a href="/team#mine">내 복기</a>', page)
+            self.assertIn('href="/team#mine"', page)
+            self.assertIn('<small>팀원</small>', page)                                 # 메뉴 레일 아래 내 이름·역할
             self.assertNotIn('href="/admin"', page)                                   # 팀원에겐 관리 링크 없음
             self.assertEqual(self.c.get('/admin').status_code, 403)
             self.assertEqual(self.c.post('/admin/feedback', json={'id': 'x', 'status': 'done'}).status_code, 403)

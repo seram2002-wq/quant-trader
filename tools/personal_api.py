@@ -124,40 +124,33 @@ def me(request: Request):
 
 
 # ------------------------------------------------------------ 팀 전광판 (6블록)
-TOPBAR_CSS = ('.qt-topbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;max-width:1280px;margin:0 auto 10px;'
-              'font:13px/1.4 system-ui,"Malgun Gothic",sans-serif;color:#6e6e73}'
-              '.qt-topbar a{color:inherit;text-decoration:none;padding:5px 12px;border-radius:999px}'
-              '.qt-topbar a:hover{background:rgba(127,127,127,.12)}'
-              '.qt-topbar a[aria-current=page]{background:rgba(127,127,127,.18);font-weight:600}'
-              '.qt-topbar .qt-sp{flex:1}.qt-topbar form{margin:0}'
-              '.qt-topbar button{font:inherit;font-size:12px;padding:3px 10px;margin:0;width:auto;border:1px solid rgba(127,127,127,.4);'
-              'border-radius:6px;background:none;color:inherit;cursor:pointer}')
 FB_STATUS = {'new': '새 의견', 'doing': '보는 중', 'done': '반영함'}    # feedback_form.html의 ST와 같게
 FB_FORM = (personal.ROOT / 'tools' / 'feedback_form.html').read_text(encoding='utf-8').replace('__FBMAX__', str(FB_MAX))
 
-# /team 안에서 #mine(내 복기)으로 오갈 때 위쪽 표시도 같이 (artifact_page.html이 탭을 누르면 window.qtTopbar를 부름)
-TOPBAR_JS = '''<script>(() => {
-  window.qtTopbar = () => document.querySelectorAll('.qt-topbar a').forEach((a) => {
-    const u = new URL(a.href);
-    if (u.pathname !== location.pathname) return;
-    if (u.hash === (location.hash === '#mine' ? '#mine' : '')) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
-  window.addEventListener('hashchange', window.qtTopbar);
-  window.qtTopbar();
-})();</script>'''
+RAIL = (personal.ROOT / 'tools' / 'side_rail.html').read_text(encoding='utf-8')
+ICONS = {  # side_rail.html (#040)과 같은 선 아이콘
+    '/team': '<path d="M4 11l8-6.5 8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
+    '/team#mine': '<path d="M4 19.5h16M6.5 16l4-5 3.5 3 4.5-6.5"/>',
+    '/': '<path d="M6 4.5h10.5a1.5 1.5 0 0 1 1.5 1.5v13.5H7.5A1.5 1.5 0 0 1 6 18zM6 18a1.5 1.5 0 0 1 1.5-1.5H18M9.5 8.5h5"/>',
+    '/admin': '<path d="M5 19.5V13M5 9V4.5M12 19.5V11M12 7V4.5M19 19.5V15M19 11V4.5M3 13h4M10 7h4M17 15h4"/>',
+}
 
 
 def topbar(state, here):
-    """모든 화면 맨 위의 같은 줄: 팀 전광판 · 내 복기 · 내 장부·관리(주인만) · 의견 보내기 · 로그아웃. here는 지금 주소"""
+    """모든 화면 왼쪽의 같은 메뉴 레일: 팀 전광판 · 내 복기 · 내 장부·관리(주인만) · 의견 보내기 · 로그아웃. here는 지금 주소"""
     links = [('/team', '팀 전광판'), ('/team#mine', '내 복기')]
-    if state.role == 'owner':
+    owner = state.role == 'owner'
+    if owner:
         links += [('/', '내 장부'), ('/admin', '관리')]
-    a = ''.join(f'<a href="{u}"{" aria-current=page" if u == here else ""}>{t}</a>' for u, t in links)
-    return (f'<style>{TOPBAR_CSS}</style><nav class="qt-topbar" aria-label="화면">{a}<span class="qt-sp"></span>'
-            '<span>자료는 주인 PC에서 장 마감 뒤 갱신</span>'
-            '<button type="button" id="qt-fb-open" aria-haspopup="dialog">의견 보내기</button>'
-            '<form method="post" action="/logout"><button>로그아웃</button></form></nav>' + FB_FORM + TOPBAR_JS)
+    new = sum(f.get('status') == 'new' for f in fb_rows()) if owner else 0
+    items = ''.join(
+        f'<li><a class="u040-it" href="{u}" style="--i:{i}"{" aria-current=page" if u == here else ""}>'
+        f'<svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[u]}</svg><span>{t}</span>'
+        + (f'<em class="u040-bd" aria-label="새 의견 {new}개">{new}</em>' if u == '/admin' and new else '') + '</a></li>'
+        for i, (u, t) in enumerate(links))
+    name = state.person or (state.user or '').split('@')[0]
+    return (RAIL.replace('__ITEMS__', items).replace('__I1__', str(len(links))).replace('__I2__', str(len(links) + 1))
+            .replace('__NAME__', html.escape(name)).replace('__ROLE__', '주인' if owner else '팀원') + FB_FORM)
 
 
 def uid(email):

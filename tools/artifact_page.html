@@ -143,7 +143,6 @@
 <!-- Lucian UX/UI Prompt #030 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#030 -->
 <!-- Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#047 -->
 <!-- Lucian UX/UI Prompt #096 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#096 -->
-<!-- Lucian UX/UI Prompt #155 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#155 -->
 <style>
   /* lucianLabs 요소의 --ux-* 토큰을 이 화면 테마(.qt / .qt-dark의 --rk-*)에 연결. 수익은 빨강(--rk-up), 손실은 파랑(--rk-down) */
   .qt { --ux-page: var(--rk-bg); --ux-surface: var(--rk-card); --ux-surface-2: var(--rk-soft); --ux-surface-3: var(--rk-line);
@@ -300,23 +299,27 @@
   .u096.scrub .u096-tag { opacity: 1; }
   .u096-zero { font-size: 10.5px; fill: var(--ux-ink-3); }
 
-  /* #155 점으로 보는 거래 (위 = 수익률, 오른쪽 = 판 날) */
-  .u155-top { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: -4px; }
-  .u155-filter { font: inherit; min-height: 32px; padding: 4px 12px; border: 0; border-radius: 10px; background: var(--ux-surface-2); color: var(--ux-ink-2); font-size: 12px; font-weight: 700; transition: background .2s, color .2s, transform .3s var(--ux-ease); }
-  .u155-filter[aria-pressed="true"] { background: var(--ux-accent); color: var(--ux-accent-ink); }
-  .u155-filter:active { transform: scale(.97); }
-  .u155-plot { position: relative; height: 210px; margin: 8px 8px 0 34px; border-left: 1px solid var(--ux-line-2); border-bottom: 1px solid var(--ux-line-2); }
-  .u155-zero { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ux-line-2); pointer-events: none; }
-  .u155-y { position: absolute; left: -34px; width: 30px; text-align: right; font-size: 10.5px; color: var(--ux-ink-3); transform: translateY(50%); font-variant-numeric: tabular-nums; }
-  .u155-pt { z-index: 1; position: absolute; width: 20px; height: 20px; padding: 0; border: 6px solid var(--ux-surface); border-radius: 50%; background: var(--pc); transform: translate(-50%, 50%); transition: left .4s, bottom .4s, opacity .3s, box-shadow .3s; }
-  .u155-pt:hover { z-index: 2; }
-  .u155-pt:active { transform: translate(-50%, 50%) scale(.97); }
-  .u155-pt[aria-pressed="true"] { z-index: 3; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ux-ink) 55%, transparent); }
-  .u155-pt:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 1px; }
-  .u155-axis { display: flex; justify-content: space-between; margin: 6px 8px 0 34px; font-size: 11px; color: var(--ux-ink-3); font-variant-numeric: tabular-nums; }
-  .u155-status { margin-top: 8px; min-height: 26px; text-align: center; font-size: 12.5px; color: var(--ux-ink-2); }
-  .u155-status b { color: var(--ux-ink); }
-  .u155-status button { font: inherit; margin-left: 6px; padding: 2px 10px; border-radius: 8px; border: 1px solid var(--ux-line-2); background: none; color: inherit; cursor: pointer; }
+  /* 수익률 분포: 거래마다 수익률을 같은 너비 칸으로 센 막대 (빨강 = 수익 칸, 파랑 = 손실 칸) */
+  .qt-my-ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .qt-hist-sum { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ux-ink-2); }
+  .qt-hist-sum b { font-variant-numeric: tabular-nums; }
+  .qt-hist { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 180px; margin-top: 12px; border-bottom: 1px solid var(--ux-line-2); }
+  .qt-hist-bar { position: relative; flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: flex-end; }
+  .qt-hist-bar:disabled { cursor: default; }
+  .qt-hist-bar i { display: block; width: 100%; height: var(--h); border-radius: 4px 4px 0 0; background: var(--hc); transition: height .45s var(--ux-ease), opacity .2s; }
+  .qt-hist-bar:not(:disabled) i { min-height: 3px; }
+  .qt-hist.has-sel .qt-hist-bar:not([aria-pressed="true"]) i { opacity: .35; }
+  .qt-hist-bar:hover i { opacity: 1 !important; }
+  .qt-hist-bar:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px; border-radius: 4px; }
+  .qt-hist-bar b { position: absolute; left: 50%; bottom: calc(var(--h) + 4px); transform: translateX(-50%); font-size: 10.5px; font-weight: 700; color: var(--ux-ink-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .qt-hist-zero { position: absolute; top: 0; bottom: -6px; border-left: 1px dashed var(--ux-line-2); pointer-events: none; }
+  .qt-hist-axis { position: relative; height: 16px; margin-top: 4px; font-size: 11px; color: var(--ux-ink-3); font-variant-numeric: tabular-nums; }
+  .qt-hist-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .qt-hist-axis span:first-child { transform: none; }
+  .qt-hist-axis span:last-child { transform: translateX(-100%); }
+  .qt-hist-out { margin-top: 10px; font-size: 12.5px; color: var(--ux-ink-2); }
+  .qt-hist-out ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .qt-hist-out button { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--ux-line-2); background: none; color: inherit; cursor: pointer; font-variant-numeric: tabular-nums; }
   .qt-table tr.qt-flash td { animation: qt-flash 1.6s ease-out; }
   @keyframes qt-flash { from { background: var(--ux-accent-soft); } }
 </style>
@@ -475,7 +478,10 @@
     <div class="qt-panel">
       <div class="qt-my-head">
         <h2>내 성적</h2>
-        <div class="qt-pop" data-draw="my-period" data-source="mine_whatif"></div>
+        <div class="qt-my-ctl">
+          <select class="dash-select" data-draw="my-book" data-source="mine_whatif" aria-label="볼 장부"></select>
+          <div class="qt-pop" data-draw="my-period" data-source="mine_whatif"></div>
+        </div>
       </div>
       <div class="ux" data-draw="my-stat" data-source="mine_whatif"></div>
       <div class="qt-my-grid">
@@ -485,9 +491,9 @@
           <div class="ux u096" data-draw="my-curve" data-source="mine_whatif"></div>
         </div>
         <div>
-          <h3>거래 한눈에</h3>
-          <p class="qt-note">점 하나가 거래 하나입니다. 위로 갈수록 수익, 오른쪽일수록 최근에 판 거래. 점을 누르면 그 거래를 봅니다.</p>
-          <div class="ux" data-draw="my-dots" data-source="mine_whatif"></div>
+          <h3>수익률 분포</h3>
+          <p class="qt-note">거래마다 몇 % 벌고 잃었는지 칸으로 셌습니다. 막대를 누르면 그 칸의 거래가 보입니다.</p>
+          <div class="ux" data-draw="my-hist" data-source="mine_whatif"></div>
         </div>
       </div>
     </div>
@@ -538,7 +544,7 @@
   window.qtColor = (i) => dash.colors[i % dash.colors.length];
   const ALL = ['lede', 'tabs', 'days', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
                'v3-rows', 'v3-empty', 'effect', 'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
-               'inspector', 'my-period', 'my-stat', 'my-curve', 'my-dots', 'my-scen', 'my-summary', 'my-gpt', 'my-trades'];
+               'inspector', 'my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-trades'];
   window.qtRedraw = () => { window.qtSections(); ALL.forEach((n) => dash.draw(n)); };
 
   // 섹션 보이기 (그림 밖에서는 hidden만 바꾼다)
@@ -1370,7 +1376,18 @@
 
   // 기간: 1주·1달·3달·전체는 오늘부터 거꾸로, 직접은 달력(#030)에서 고른 날. 모든 내 복기 칸이 이 기간의 거래만 씀
   const PERIODS = [['1w', '1주', 7], ['1m', '1달', 30], ['3m', '3달', 91], ['all', '전체', 0], ['custom', '직접', 0]];
-  const allMine = () => ok('mine_whatif') || [];
+  // 장부: 기본은 모의 장부 전부. 가상 장부는 버전마다 돈을 따로 들고 함께 돌아서, 합치면 한 계좌의 손익이 아님
+  const isMock = (b) => b.startsWith('모의');
+  const myBooks = () => {
+    const all = [...new Set((ok('mine_whatif') || []).map((r) => r.book))].sort();
+    return { mock: all.filter(isMock), other: all.filter((b) => !isMock(b)) };
+  };
+  const myBook = () => {
+    const { mock, other } = myBooks();
+    if (!(q.myBook === 'mock' ? mock.length : [...mock, ...other].includes(q.myBook))) q.myBook = mock.length ? 'mock' : other[0] || 'mock';
+    return q.myBook;
+  };
+  const allMine = () => { const b = myBook(); return (ok('mine_whatif') || []).filter((r) => (b === 'mock' ? isMock(r.book) : r.book === b)); };
   const range = () => {
     const r = q.myRange || (q.myRange = { kind: '1m' }), today = window.qtYmd(new Date());
     if (r.kind === 'custom') return r;
@@ -1382,7 +1399,7 @@
   const mineRows = () => { const { from, to } = range(); return allMine().filter((r) => r.sell_day >= from && r.sell_day <= to); };
   const pnlOf = (r) => +r.qty * (+r.sell - +r.buy);
   const byTime = (a, b) => (a.sell_day + a.sell_hhmm > b.sell_day + b.sell_hhmm ? 1 : -1);
-  const myRedraw = () => ['my-period', 'my-stat', 'my-curve', 'my-dots', 'my-scen', 'my-summary', 'my-gpt', 'my-trades'].forEach((n) => dash.draw(n));
+  const myRedraw = () => ['my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-trades'].forEach((n) => dash.draw(n));
   const tone = (v) => (v > 0 ? 'var(--ux-gain)' : v < 0 ? 'var(--ux-loss)' : '');
 
   // #030 기간 선택 달력: 시작을 누르고 커서를 옮기면 띠가 따라 늘고, 끝을 누르면 고정. 오늘 뒤는 못 고름, 내 거래가 있던 날엔 점
@@ -1588,6 +1605,23 @@
     s.cur = i;
   });
 
+  dash.draw('my-book', (sel) => {
+    if (!window.QT_USER) return;
+    const { mock, other } = myBooks(), cur = myBook(), sig = JSON.stringify([mock, other]);
+    if (sel._sig !== sig) {                         // 장부 목록이 바뀔 때만 다시 만듦 (고르는 중에 안 흔들리게)
+      sel._sig = sig;
+      const opt = (v, t) => { const o = mk('option', null, t); o.value = v; return o; };
+      const grp = (label, list) => { const g = document.createElement('optgroup'); g.label = label; g.append(...list); return g; };
+      const parts = [];
+      if (mock.length) parts.push(grp('모의 (증권사 모의계좌)', [opt('mock', mock.length > 1 ? `모의 장부 전부 (${mock.length}개)` : mock[0]), ...(mock.length > 1 ? mock.map((b) => opt(b, b)) : [])]));
+      if (other.length) parts.push(grp(other.every((b) => b.startsWith('가상')) ? '가상 (버전마다 따로 계산)' : '그 밖의 장부', other.map((b) => opt(b, b))));
+      sel.replaceChildren(...parts);
+      sel.onchange = () => { q.myBook = sel.value; histSel = null; myRedraw(); };
+    }
+    sel.value = cur;
+    sel.disabled = !mock.length && !other.length;
+  });
+
   // 큰 숫자: 기간 실현 손익 (이전 값에서 새 값까지 세어 감, #047)
   dash.draw('my-stat', (box) => {
     if (!window.QT_USER) return;
@@ -1609,7 +1643,7 @@
     box.querySelector('.u047-meta').textContent = rows.length ? `${rows.length}건 · 이긴 거래 ${win}건 (${Math.round(win / rows.length * 100)}%)`
       : dash.data('mine_whatif').status === 'loading' ? '불러오는 중…' : '이 기간에 끝난 거래가 없습니다';
     const num = box.querySelector('.u047-num'), st = box._n, from = st.v;
-    cancelAnimationFrame(st.raf);
+    cancelAnimationFrame(st.raf); clearTimeout(st.end);
     num.style.color = tone(total);
     const show = (v) => { num.textContent = `${window.qtWon(v)}원`; };
     if (window.qtRm() || from === total) { st.v = total; show(total); return; }
@@ -1621,6 +1655,7 @@
       if (k < 1) st.raf = requestAnimationFrame(step);
     };
     st.raf = requestAnimationFrame(step);
+    st.end = setTimeout(() => { cancelAnimationFrame(st.raf); st.v = total; show(total); }, 800);   // 뒤 탭이라 프레임이 멈춰도 끝 값은 맞게
   });
 
   // #096 누적 손익 선: 훑으면 커서 왼쪽만 색, 0보다 아래면 파랑. 손 떼면 기간 끝으로 돌아감
@@ -1743,8 +1778,7 @@
   });
   window.addEventListener('resize', () => { if (q.view === 'mine') dash.draw('my-curve'); });
 
-  // #155 점으로 보는 거래: 위 = 수익률, 오른쪽 = 늦게 판 거래(기간 첫날 → 끝날). '손실만'을 켜면 수익 거래가 흐려짐
-  let dotLoss = false, dotSel = null;
+  // 표에서 그 거래를 펼치고 그 줄로 감 (수익률 분포에서 부름)
   const openTrade = (key) => {
     openWhy.add(key);
     dash.draw('my-trades');
@@ -1753,60 +1787,76 @@
     tr.scrollIntoView({ block: 'center', behavior: window.qtRm() ? 'auto' : 'smooth' });
     tr.classList.remove('qt-flash'); void tr.offsetWidth; tr.classList.add('qt-flash');
   };
-  dash.draw('my-dots', (box) => {
+  // 수익률 분포: 거래마다 수익률(%)을 0에서 나뉘는 같은 너비 칸으로 셈. 막대를 누르면 그 칸의 거래
+  let histSel = null;   // { k, w } 고른 칸 (칸 너비가 바뀌면 풀림)
+  dash.draw('my-hist', (box) => {
     if (!window.QT_USER) return;
     const rows = mineRows();
-    if (dotSel && !rows.some((r) => r.key === dotSel)) dotSel = null;
-    const top = mk('div', 'u155-top'), filt = mk('button', 'u155-filter', '손실만');
-    filt.type = 'button';
-    top.append(filt);
-    const plot = mk('div', 'u155-plot');
-    plot.setAttribute('role', 'group'); plot.setAttribute('aria-label', '거래별 판 날과 수익률');
-    const { from, to } = range(), t0 = window.qtDateOf(from).getTime(), span = Math.max(1, window.qtDateOf(to).getTime() + 864e5 - t0);
-    const xOf = (r) => (window.qtDateOf(r.sell_day).getTime() + (window.qtMin(r.sell_hhmm) - 540) / 390 * 0.8 * 864e5 - t0) / span;   // 하루 안에서는 판 시각만큼 옆으로
-    const ext = Math.max(2, ...rows.map((r) => Math.abs(+r.actual))) * 1.15;
-    const yp = (v) => 50 + v / ext * 46;
-    const zeroL = mk('div', 'u155-zero');
-    zeroL.style.bottom = '50%';
-    const tick = Math.max(1, Math.round(ext / 1.15));
-    plot.append(zeroL, ...[tick, 0, -tick].map((v) => { const t = mk('span', 'u155-y', v ? window.qtPct(v, 0) : '0'); t.style.bottom = `${yp(v)}%`; return t; }));
-    const status = mk('div', 'u155-status');
-    status.setAttribute('aria-live', 'polite');
-    const pts = rows.map((r) => {
-      const b = mk('button', 'u155-pt');
-      b.type = 'button';
-      b.style.left = `${3 + Math.max(0, Math.min(1, xOf(r))) * 94}%`;
-      b.style.bottom = `${yp(Math.max(-ext, Math.min(ext, +r.actual)))}%`;
-      b.style.setProperty('--pc', tone(+r.actual) || 'var(--ux-ink-3)');
-      b.setAttribute('aria-label', `${window.qtShort(r.sell_day)} ${r.sell_hhmm.slice(0, 2)}:${r.sell_hhmm.slice(2)} 판 ${r.name}, ${window.qtPct(+r.actual)}`);
-      b.onclick = () => { dotSel = dotSel === r.key ? null : r.key; apply(); };
-      plot.append(b);
-      return [r, b];
-    });
-    if (!rows.length) { const e = mk('div', 'u155-status', '이 기간에 끝난 거래가 없습니다'); e.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;margin:0'; plot.append(e); }
-    const apply = () => {
-      filt.setAttribute('aria-pressed', String(dotLoss));
-      pts.forEach(([r, b]) => {
-        const off = dotLoss && +r.actual >= 0;
-        b.disabled = off; b.style.opacity = off ? '.18' : '1';
-        b.setAttribute('aria-pressed', String(r.key === dotSel));
-      });
-      const r = rows.find((x) => x.key === dotSel);
-      if (!r) {
-        const n = dotLoss ? rows.filter((x) => +x.actual < 0).length : rows.length;
-        status.textContent = rows.length ? `${dotLoss ? '손실 거래 ' : ''}${n}건 · 빨강은 수익, 파랑은 손실` : '';
-        return;
-      }
-      const go = mk('button', null, '이 거래 보기 ↓');
-      go.type = 'button'; go.onclick = () => openTrade(r.key);
-      status.replaceChildren(mk('b', null, `${window.qtShort(r.sell_day)} ${r.name}`),
-        document.createTextNode(` · ${r.book} · ${window.qtPct(+r.actual)} (${window.qtWon(Math.round(pnlOf(r)))}원)`), go);
+    if (!rows.length) { box.replaceChildren(mk('p', 'qt-note', dash.data('mine_whatif').status === 'loading' ? '불러오는 중…' : '이 기간에 끝난 거래가 없습니다')); return; }
+    const vals = rows.map((r) => +r.actual), ext = Math.max(...vals.map(Math.abs));
+    const w = ext <= 3 ? 0.5 : ext <= 8 ? 1 : ext <= 20 ? 2 : 5;
+    const kOf = (v) => Math.floor(v / w + 1e-9);            // 칸 k = [k*w, (k+1)*w)
+    const lo = Math.min(-1, ...vals.map(kOf)), hi = Math.max(0, ...vals.map(kOf));
+    const bins = [];
+    for (let k = lo; k <= hi; k++) bins.push({ k, rows: [] });
+    rows.forEach((r) => bins[kOf(+r.actual) - lo].rows.push(r));
+    if (histSel && (histSel.w !== w || !bins.some((b) => b.k === histSel.k && b.rows.length))) histSel = null;
+    const max = Math.max(...bins.map((b) => b.rows.length));
+    const fmt = (v) => (v ? window.qtPct(v, w < 1 ? 1 : 0) : '0%');
+    const lab = (b) => `${fmt(b.k * w)} ~ ${fmt((b.k + 1) * w)}`;
+
+    // 위: 이긴 거래와 진 거래의 평균 (진 쪽이 더 크면 한눈에 보이게)
+    const win = vals.filter((v) => v > 0), loss = vals.filter((v) => v < 0);
+    const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const part = (label, a, color) => {
+      const s = mk('span', null, `${label} `), b = mk('b', null, a.length ? `${window.qtPct(avg(a))} · ${a.length}건` : '없음');
+      b.style.color = color; s.append(b); return s;
     };
-    filt.onclick = () => { dotLoss = !dotLoss; dotSel = null; apply(); };
-    const axis = mk('div', 'u155-axis');
-    axis.append(mk('span', null, window.qtShort(from)), mk('span', null, '판 날 →'), mk('span', null, window.qtShort(to)));
-    box.replaceChildren(top, plot, axis, status);
-    apply();
+    const sum = mk('div', 'qt-hist-sum');
+    sum.append(part('이긴 거래 평균', win, 'var(--ux-gain)'), part('진 거래 평균', loss, 'var(--ux-loss)'));
+
+    const plot = mk('div', 'qt-hist' + (histSel ? ' has-sel' : ''));
+    plot.setAttribute('role', 'group'); plot.setAttribute('aria-label', '수익률 칸별 거래 수');
+    bins.forEach((b) => {
+      const n = b.rows.length, btn = mk('button', 'qt-hist-bar');
+      btn.type = 'button'; btn.disabled = !n; btn.dataset.k = b.k;
+      btn.style.setProperty('--h', `${n / max * 86}%`);
+      btn.style.setProperty('--hc', b.k >= 0 ? 'var(--ux-gain)' : 'var(--ux-loss)');
+      btn.setAttribute('aria-label', `${lab(b)}: ${n}건`); btn.title = `${lab(b)}: ${n}건`;
+      btn.setAttribute('aria-pressed', String(!!histSel && histSel.k === b.k));
+      btn.append(mk('i'));
+      if (n) btn.append(mk('b', null, String(n)));
+      btn.onclick = () => {
+        histSel = histSel && histSel.k === b.k ? null : { k: b.k, w };
+        dash.draw('my-hist');
+        const again = box.querySelector(`.qt-hist-bar[data-k="${b.k}"]`);
+        if (again) again.focus();
+      };
+      plot.append(btn);
+    });
+    const zx = `${-lo / bins.length * 100}%`, zero = mk('div', 'qt-hist-zero');
+    zero.style.left = zx; plot.append(zero);
+    const axis = mk('div', 'qt-hist-axis');
+    const at = (txt, left) => { const s = mk('span', null, txt); s.style.left = left; return s; };
+    axis.append(at(fmt(lo * w), '0%'), at('0', zx), at(fmt((hi + 1) * w), '100%'));
+
+    // 아래: 고른 칸의 거래 (누르면 표에서 그 거래를 펼침)
+    const out = mk('div', 'qt-hist-out');
+    out.setAttribute('aria-live', 'polite');
+    const sel = histSel && bins.find((b) => b.k === histSel.k);
+    if (!sel) out.textContent = `${rows.length}건 · 막대를 누르면 그 칸의 거래가 보입니다`;
+    else {
+      const t = sel.rows.reduce((a, r) => a + pnlOf(r), 0), head = mk('div'), ul = mk('ul');
+      head.append(mk('b', null, lab(sel)), document.createTextNode(` ${sel.rows.length}건 · 합계 ${window.qtWon(Math.round(t))}원`));
+      sel.rows.slice().sort(byTime).reverse().slice(0, 12).forEach((r) => {
+        const li = mk('li'), go = mk('button', null, `${window.qtShort(r.sell_day)} ${r.name} ${window.qtPct(+r.actual)}`);
+        go.type = 'button'; go.title = `${r.book} · 아래 표에서 보기`; go.onclick = () => openTrade(r.key);
+        li.append(go); ul.append(li);
+      });
+      out.append(head, ul);
+      if (sel.rows.length > 12) out.append(mk('div', 'qt-note', '최근 12건만 보여 줍니다'));
+    }
+    box.replaceChildren(sum, plot, axis, out);
   });
 
   dash.draw('my-scen', (box) => {

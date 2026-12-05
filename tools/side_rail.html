@@ -1,0 +1,158 @@
+<!-- Lucian UX/UI Prompt #040 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#040 -->
+<style>
+/* 모든 화면 왼쪽의 메뉴 레일. 팀 전광판은 화면에서 고른 모드(.qt-dark), 다른 화면은 기기 설정을 따라 .u040-dark를 붙임 */
+.u040{
+  --ux-page:#F4F2EE;--ux-surface-2:#F5F3EF;--ux-ink:#16151B;--ux-line:rgba(22,21,27,.09);--ux-accent:#6A57F2;
+  --ux-grad:linear-gradient(120deg,#7B61FF,#3D8BFF 55%,#1FB89A);
+  --ux-ease:cubic-bezier(.2,.8,.2,1);--ux-spring:cubic-bezier(.34,1.45,.64,1);
+  --r-bg:var(--ux-ink);--r-fg:var(--ux-page);--r-ring:transparent;
+  --rw:76px;
+}
+.u040.u040-dark{
+  --ux-page:#07080D;--ux-surface-2:#1A1B25;--ux-ink:#F4F0E8;--ux-line:rgba(255,255,255,.08);--ux-accent:#B7A4FF;
+  --ux-grad:linear-gradient(120deg,#B7A4FF,#7DB4FF 55%,#A5F2D3);
+  --r-bg:var(--ux-surface-2);--r-fg:var(--ux-ink);--r-ring:var(--ux-line);
+}
+.u040.is-wide{--rw:200px}
+.u040,.u040 *,.u040 *::before,.u040 *::after{box-sizing:border-box}
+.u040{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",Roboto,"Noto Sans KR","Malgun Gothic",sans-serif;
+  -webkit-font-smoothing:antialiased;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent;word-break:keep-all}
+:where(.u040) :is(button,a){font:inherit;color:inherit}
+:where(.u040) button{cursor:pointer}
+/* 레일 폭만큼 화면을 밀어냄 */
+html.qt-rail body{margin-left:96px!important;transition:margin-left .6s var(--qt-rail-ease,cubic-bezier(.2,.8,.2,1))}
+html.qt-rail.qt-rail-wide body{margin-left:220px!important}
+.u040-rail{position:fixed;z-index:60;left:10px;top:10px;bottom:10px;display:flex;flex-direction:column;width:var(--rw);padding:12px 10px;border-radius:24px;
+  background:var(--r-bg);color:var(--r-fg);box-shadow:0 0 0 1px var(--r-ring);overflow:hidden;transition:width .6s var(--ux-spring)}
+.u040-top{display:flex;align-items:center;gap:10px;height:44px;margin-bottom:14px;flex:none}
+.u040-logo{width:36px;height:36px;flex:none;margin-left:10px;border-radius:12px;background:var(--ux-grad)}
+.u040-name{font-size:15.5px;font-weight:780;letter-spacing:-.03em;white-space:nowrap;opacity:0;transition:opacity .25s}
+.u040.is-wide .u040-name{opacity:1;transition:opacity .3s .15s}
+.u040-tog{position:absolute;right:-1px;top:16px;width:30px;height:36px;border:0;padding:0;border-radius:10px 0 0 10px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;display:grid;place-items:center;opacity:0;transition:opacity .2s}
+.u040-rail:hover .u040-tog,.u040-tog:focus-visible,.u040.is-wide .u040-tog{opacity:1}
+@media (hover:none){.u040-tog{opacity:1}}
+.u040-tog:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
+.u040-tog svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-spring)}
+.u040.is-wide .u040-tog svg{transform:rotate(180deg)}
+.u040-nav{position:relative;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.u040-sp{flex:1;min-height:12px}
+.u040-hl{position:absolute;left:0;right:0;top:0;height:48px;border-radius:15px;background:color-mix(in srgb,currentColor 15%,transparent);transform:translateY(var(--y,0));transition:transform .5s var(--ux-spring),opacity .2s;pointer-events:none}
+.u040-hl::before{content:"";position:absolute;left:-10px;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--ux-grad)}
+.u040-hl.off{opacity:0}
+.u040-it{position:relative;display:flex;align-items:center;gap:14px;width:100%;height:48px;margin:0;padding:0 0 0 16px;border:0;border-radius:15px;background:none;color:inherit;opacity:.62;text-align:left;text-decoration:none;transition:opacity .25s}
+.u040-it:hover,.u040-it[aria-current="page"]{opacity:1}
+.u040-it:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
+.u040-it svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.u040-it span{font-size:14.5px;font-weight:650;white-space:nowrap;opacity:0;transform:translateX(-8px);transition:opacity .2s,transform .35s var(--ux-ease)}
+.u040.is-wide .u040-it span{opacity:1;transform:none;transition:opacity .3s var(--ux-ease),transform .5s var(--ux-spring);transition-delay:calc(.12s + var(--i) * 35ms)}
+.u040-sub form{margin:0}
+.u040-bd{position:absolute;left:34px;top:9px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#FF5A6E;color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;font-style:normal;box-shadow:0 0 0 2.5px var(--r-bg);transition:left .5s var(--ux-spring)}
+.u040.is-wide .u040-bd{left:150px}
+.u040-me{display:flex;align-items:center;gap:10px;height:52px;margin-top:8px;flex:none;padding:0 0 0 10px;border-radius:16px;background:color-mix(in srgb,currentColor 8%,transparent)}
+.u040-me i{width:34px;height:34px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFD3A8,#FF7A93 60%,#8B6CFF)}
+.u040-me span{font-size:13px;font-weight:650;white-space:nowrap;opacity:0;transition:opacity .25s}
+.u040-me small{display:block;font-size:11.5px;opacity:.6}
+.u040.is-wide .u040-me span{opacity:1;transition-delay:.25s}
+.u040-mob,.u040-dim{display:none}
+/* 처음 그릴 때는 기억해 둔 폭으로 바로 (움직임 없이) */
+.u040.u040-init *,html.qt-rail-init body{transition:none!important}
+/* 폰: 레일은 숨겨 두고 왼쪽 위 버튼으로 화면 위에 펼침 (화면을 밀지 않음) */
+@media (max-width:640px){
+  html.qt-rail body,html.qt-rail.qt-rail-wide body{margin-left:0!important}
+  html.qt-rail body{padding-top:52px!important}
+  .u040{--rw:200px}
+  .u040-rail{transform:translateX(calc(-100% - 14px));transition:transform .45s var(--ux-ease);box-shadow:0 0 0 1px var(--r-ring),0 20px 50px rgba(0,0,0,.3)}
+  .u040.is-wide .u040-rail{transform:none}
+  .u040 .u040-name,.u040 .u040-it span,.u040 .u040-me span{opacity:1;transform:none}
+  .u040 .u040-bd{left:150px}
+  .u040-tog{opacity:1}
+  .u040-mob{display:grid;place-items:center;position:fixed;z-index:59;left:10px;top:8px;width:40px;height:40px;border:0;border-radius:12px;background:var(--r-bg);color:var(--r-fg);box-shadow:0 0 0 1px var(--r-ring),0 4px 14px rgba(0,0,0,.18)}
+  .u040-mob svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+  .u040-mob:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+  .u040-dim{display:block;position:fixed;z-index:58;inset:0;background:rgba(0,0,0,.32);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+  .u040.is-wide .u040-dim{opacity:1;visibility:visible;transition:opacity .3s}
+}
+@media (prefers-reduced-motion:reduce){
+  .u040 *,.u040 *::before,.u040 *::after,html.qt-rail body{transition-duration:.001ms!important;animation-duration:.001ms!important}
+}
+</style>
+<div class="u040" id="qt-rail">
+  <nav class="u040-rail" aria-label="화면">
+    <div class="u040-top"><span class="u040-logo" aria-hidden="true"></span><span class="u040-name">퀀트 팀</span></div>
+    <button class="u040-tog" type="button" aria-expanded="false" aria-label="메뉴 펼치기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+    <ul class="u040-nav">
+      <li class="u040-hl" role="presentation"></li>
+      __ITEMS__
+    </ul>
+    <div class="u040-sp"></div>
+    <ul class="u040-nav u040-sub">
+      <li><button class="u040-it" type="button" id="qt-fb-open" aria-haspopup="dialog" style="--i:__I1__"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1h-7l-4.5 3.5V17H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z"/></svg><span>의견 보내기</span></button></li>
+      <li><form method="post" action="/logout"><button class="u040-it" style="--i:__I2__"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h4a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4M10 16l-4-4 4-4M6 12h9"/></svg><span>로그아웃</span></button></form></li>
+    </ul>
+    <div class="u040-me"><i aria-hidden="true"></i><span>__NAME__<small>__ROLE__</small></span></div>
+  </nav>
+  <button class="u040-mob" type="button" aria-label="메뉴 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div class="u040-dim" aria-hidden="true"></div>
+</div>
+<script>
+(function () {
+  var root = document.getElementById('qt-rail'), html = document.documentElement;
+  var tog = root.querySelector('.u040-tog'), mob = root.querySelector('.u040-mob');
+  var hl = root.querySelector('.u040-hl'), links = Array.prototype.slice.call(root.querySelectorAll('.u040-nav a.u040-it'));
+  var its = Array.prototype.slice.call(root.querySelectorAll('.u040-it'));
+  var phone = window.matchMedia('(max-width: 640px)');
+  html.classList.add('qt-rail');
+
+  // 펼침: 넓은 화면에서는 기억 (폰은 늘 접힌 채 시작)
+  function setWide(w, save) {
+    root.classList.toggle('is-wide', w);
+    html.classList.toggle('qt-rail-wide', w);
+    tog.setAttribute('aria-expanded', String(w));
+    tog.setAttribute('aria-label', w ? '메뉴 접기' : '메뉴 펼치기');
+    mob.setAttribute('aria-expanded', String(w));
+    if (save && !phone.matches) { try { localStorage.setItem('qt-rail-wide', w ? '1' : ''); } catch (e) { /* 이번 화면에서만 */ } }
+  }
+  var saved = false;
+  try { saved = localStorage.getItem('qt-rail-wide') === '1'; } catch (e) { /* 기본은 접힘 */ }
+  root.classList.add('u040-init'); html.classList.add('qt-rail-init');
+  setWide(saved && !phone.matches, false);
+  requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('u040-init'); html.classList.remove('qt-rail-init'); }); });
+  tog.addEventListener('click', function () { setWide(!root.classList.contains('is-wide'), true); });
+  mob.addEventListener('click', function () { setWide(true, false); (links[0] || tog).focus(); });
+  root.querySelector('.u040-dim').addEventListener('click', function () { setWide(false, false); });
+  root.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && phone.matches && root.classList.contains('is-wide')) { setWide(false, false); mob.focus(); return; }
+    var i = its.indexOf(document.activeElement), d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (i < 0 || !d) return;
+    e.preventDefault();
+    its[(i + d + its.length) % its.length].focus();
+  });
+  // 폰에서 메뉴를 고르면 닫힘 (같은 화면 안 #mine 이동일 때)
+  links.forEach(function (a) { a.addEventListener('click', function () { if (phone.matches) setWide(false, false); }); });
+
+  // 지금 화면 표시 + 강조 칸 이동. /team 안에서 #mine(내 복기)으로 오갈 때도 (artifact_page.html이 탭을 누르면 window.qtTopbar를 부름)
+  function place() {
+    var cur = null;
+    links.forEach(function (a) {
+      var u = new URL(a.href), on = u.pathname === location.pathname && u.hash === (location.hash === '#mine' ? '#mine' : '');
+      if (on) { a.setAttribute('aria-current', 'page'); cur = a; } else a.removeAttribute('aria-current');
+    });
+    hl.classList.toggle('off', !cur);
+    if (cur) hl.style.setProperty('--y', cur.parentNode.offsetTop + 'px');
+  }
+  window.qtTopbar = place;
+  window.addEventListener('hashchange', place);
+  place();
+
+  // 색: 팀 전광판은 화면에서 고른 모드, 다른 화면은 기기 설정
+  var dm = window.matchMedia('(prefers-color-scheme: dark)');
+  function theme() { var qt = document.querySelector('.qt'); root.classList.toggle('u040-dark', qt ? qt.classList.contains('qt-dark') : dm.matches); }
+  theme();
+  dm.addEventListener('change', theme);
+  document.addEventListener('DOMContentLoaded', function () {
+    theme();
+    var qt = document.querySelector('.qt');
+    if (qt && window.MutationObserver) new MutationObserver(theme).observe(qt, { attributes: true, attributeFilter: ['class'] });
+  });
+})();
+</script>
