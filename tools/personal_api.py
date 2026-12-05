@@ -22,8 +22,11 @@ import json
 import logging
 import os
 import re
+import secrets
 import smtplib
 import threading
+import time
+from datetime import datetime, timedelta
 from email.message import EmailMessage
 from urllib.parse import parse_qs, quote
 
@@ -49,6 +52,9 @@ TEAM_STORE = personal.ROOT / 'data' / 'team_store.json'    # VM에서도 쓰기 
 # 저장 경로: 팀 공용(말풍선·리액션·전략 설명)과 사람마다 찜 목록 (u + 이메일 해시, 이메일 자체는 화면에 안 나가게)
 STORE_PATH = re.compile(r'^(data/team/(bubbles|reactions|strategy)|data/users/u[0-9a-f]{16}/(watch/people|memos))/[A-Za-z0-9_\-.~:@+]{1,200}$')
 _store_lock = threading.Lock()
+FEEDBACK = personal.ROOT / 'data' / 'feedback.json'    # 의견 보내기: [{id, at, uid, person, email, text, status, reply}]
+FB_MAX = 1000
+FB_PER_DAY = 20                                      # 한 사람 하루 (파일이 끝없이 커지지 않게)
 
 
 @app.middleware('http')
@@ -126,15 +132,32 @@ TOPBAR_CSS = ('.qt-topbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap
               '.qt-topbar .qt-sp{flex:1}.qt-topbar form{margin:0}'
               '.qt-topbar button{font:inherit;font-size:12px;padding:3px 10px;margin:0;width:auto;border:1px solid rgba(127,127,127,.4);'
               'border-radius:6px;background:none;color:inherit;cursor:pointer}')
+FB_STATUS = {'new': '새 의견', 'doing': '보는 중', 'done': '반영함'}    # feedback_form.html의 ST와 같게
+FB_FORM = (personal.ROOT / 'tools' / 'feedback_form.html').read_text(encoding='utf-8').replace('__FBMAX__', str(FB_MAX))
+
+# /team 안에서 #mine(내 복기)으로 오갈 때 위쪽 표시도 같이 (artifact_page.html이 탭을 누르면 window.qtTopbar를 부름)
+TOPBAR_JS = '''<script>(() => {
+  window.qtTopbar = () => document.querySelectorAll('.qt-topbar a').forEach((a) => {
+    const u = new URL(a.href);
+    if (u.pathname !== location.pathname) return;
+    if (u.hash === (location.hash === '#mine' ? '#mine' : '')) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  window.addEventListener('hashchange', window.qtTopbar);
+  window.qtTopbar();
+})();</script>'''
 
 
 def topbar(state, here):
-    """모든 화면 맨 위의 같은 줄: 팀 전광판 · 내 장부(주인만) · 로그아웃. here는 지금 주소"""
-    links = [('/team', '팀 전광판')] + ([('/', '내 장부')] if state.role == 'owner' else [])
+    """모든 화면 맨 위의 같은 줄: 팀 전광판 · 내 복기 · 내 장부·관리(주인만) · 의견 보내기 · 로그아웃. here는 지금 주소"""
+    links = [('/team', '팀 전광판'), ('/team#mine', '내 복기')]
+    if state.role == 'owner':
+        links += [('/', '내 장부'), ('/admin', '관리')]
     a = ''.join(f'<a href="{u}"{" aria-current=page" if u == here else ""}>{t}</a>' for u, t in links)
     return (f'<style>{TOPBAR_CSS}</style><nav class="qt-topbar" aria-label="화면">{a}<span class="qt-sp"></span>'
             '<span>자료는 주인 PC에서 장 마감 뒤 갱신</span>'
-            '<form method="post" action="/logout"><button>로그아웃</button></form></nav>')
+            '<button type="button" id="qt-fb-open" aria-haspopup="dialog">의견 보내기</button>'
+            '<form method="post" action="/logout"><button>로그아웃</button></form></nav>' + FB_FORM + TOPBAR_JS)
 
 
 def uid(email):
@@ -254,6 +277,159 @@ async def team_store_set(request: Request):
         TEAM_STORE.parent.mkdir(parents=True, exist_ok=True)
         dashboard.store_set(doc, data, TEAM_STORE)
     return {'ok': True}
+
+
+# ------------------------------------------------------------ 의견 보내기 · 관리 (주인만)
+def fb_rows():
+    return json.loads(FEEDBACK.read_text(encoding='utf-8')) if FEEDBACK.exists() else []
+
+
+def fb_save(rows):
+    FEEDBACK.parent.mkdir(parents=True, exist_ok=True)
+    tmp = FEEDBACK.with_suffix('.tmp')               # 쓰다 꺼져도 예전 파일은 남게
+    tmp.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp.replace(FEEDBACK)
+
+
+async def json_body(request, limit=5000):
+    """JSON 객체 하나 (아니면 None)"""
+    if request.headers.get('content-type', '').split(';')[0] != 'application/json':
+        return None
+    raw = await request.body()
+    try:
+        body = json.loads(raw) if 0 < len(raw) <= limit else None
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+@app.get('/team/feedback')
+def feedback_mine(request: Request):
+    """내가 보낸 의견과 답장 (최근 것부터)"""
+    me = uid(request.state.user)
+    keep = ('id', 'at', 'text', 'status', 'reply')
+    return as_json([{k: f.get(k) for k in keep} for f in reversed(fb_rows()) if f['uid'] == me])
+
+
+@app.post('/team/feedback')
+async def feedback_send(request: Request):
+    body = await json_body(request)
+    text = (body or {}).get('text')
+    if not isinstance(text, str) or not 0 < len(text.strip()) <= FB_MAX:
+        return JSONResponse({'error': f'1~{FB_MAX}자로 써 주세요'}, 400)
+    st, now = request.state, datetime.now()
+    with _store_lock:
+        rows = fb_rows()
+        today = now.strftime('%Y-%m-%d')
+        if sum(f['uid'] == uid(st.user) and f['at'].startswith(today) for f in rows) >= FB_PER_DAY:
+            return JSONResponse({'error': f'하루 {FB_PER_DAY}번까지입니다'}, 429)
+        rows.append({'id': secrets.token_hex(6), 'at': now.strftime('%Y-%m-%d %H:%M'), 'uid': uid(st.user),
+                     'person': st.person, 'email': st.user, 'text': text.strip(), 'status': 'new', 'reply': ''})
+        fb_save(rows)
+    log.info('의견 받음 %s', st.person or uid(st.user))
+    return {'ok': True}
+
+
+@app.post('/admin/feedback')
+async def feedback_answer(request: Request):
+    """상태·답장 바꾸기 (주인만: /admin은 미들웨어가 team 역할을 막음)"""
+    body = await json_body(request) or {}
+    fid, status, reply = body.get('id'), body.get('status'), body.get('reply', '')
+    if status not in FB_STATUS or not isinstance(reply, str) or len(reply) > FB_MAX:
+        return JSONResponse({'error': '형식이 다름'}, 400)
+    with _store_lock:
+        rows = fb_rows()
+        f = next((f for f in rows if f['id'] == fid), None)
+        if not f:
+            return JSONResponse({'error': '없는 의견'}, 404)
+        f['status'], f['reply'] = status, reply.strip()
+        fb_save(rows)
+    return {'ok': True}
+
+
+def gpt_usage(days=7):
+    """[(날짜, {tag: 횟수}, 토큰 합)] 최근 days일 (gpt_review가 쓰는 data/reviews/gpt_log)"""
+    out, base = [], REVIEWS / 'gpt_log'
+    for i in range(days):
+        day = datetime.now() - timedelta(days=i)
+        p = base / f'{day:%Y%m%d}.jsonl'
+        tags, tokens = {}, 0
+        for line in (p.read_text(encoding='utf-8').splitlines() if p.exists() else []):
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            tags[r.get('tag')] = tags.get(r.get('tag'), 0) + 1
+            tokens += (r.get('usage') or {}).get('total_tokens') or 0
+        out.append((f'{day:%m-%d}', tags, tokens))
+    return out
+
+
+def ago(ts):
+    m = int((time.time() - ts) // 60)
+    return f'{m}분 전' if m < 60 else f'{m // 60}시간 전' if m < 48 * 60 else f'{m // 1440}일 전'
+
+
+ADMIN_CSS = ('body{margin:0;padding:16px;font:14px/1.5 system-ui,"Malgun Gothic",sans-serif;background:#f5f5f7;color:#1d1d1f}'
+             'main{max-width:1280px;margin:0 auto}section{background:#fff;border-radius:12px;padding:16px 18px;margin:0 0 14px}'
+             'h1{font-size:20px;margin:4px 0 14px}h2{font-size:16px;margin:0 0 10px}p.note{color:#6e6e73;font-size:13px;margin:0 0 8px}'
+             'table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-top:1px solid #e5e5ea;vertical-align:top}'
+             'th{font-weight:600;color:#6e6e73;font-size:12px}td.txt{white-space:pre-wrap;max-width:420px}'
+             'textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;border:1px solid #c7c7cc;border-radius:6px;padding:4px 6px;background:transparent;color:inherit}'
+             'select,td button{font:inherit;padding:3px 8px;border-radius:6px;border:1px solid #c7c7cc;background:none;color:inherit}'
+             '.old{color:#c9302c;font-weight:600}.wrap{overflow-x:auto}th{white-space:nowrap}'
+             # 폰: 의견 표는 줄마다 카드처럼 세로로 쌓음
+             '@media (max-width:640px){table.fb tr:first-child{display:none}table.fb tr,table.fb td{display:block}'
+             'table.fb tr{border-top:1px solid #e5e5ea;padding:8px 0}table.fb td{border:0;padding:3px 0;max-width:none}}'
+             '@media (prefers-color-scheme:dark){body{background:#000;color:#f2f2f7}section{background:#1c1c1e}th,td{border-color:#38383a}}')
+
+ADMIN_JS = '''<script>
+document.querySelectorAll('tr[data-id]').forEach((tr) => {
+  const b = tr.querySelector('button'), s = tr.querySelector('[role=status]');
+  b.onclick = async () => {
+    const r = await fetch('/admin/feedback', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: tr.dataset.id, status: tr.querySelector('select').value, reply: tr.querySelector('textarea').value})});
+    s.textContent = r.ok ? '저장함' : '실패';
+  };
+});
+</script>'''
+
+
+@app.get('/admin', include_in_schema=False)
+def admin(request: Request):
+    """관리 (주인만): 받은 의견, 계정, GPT 사용량, 자료 신선도"""
+    e = html.escape
+    fb = ''.join(
+        f'<tr data-id="{e(f["id"])}"><td>{e(f["at"])}</td><td>{e(f.get("person") or f.get("email", ""))}</td>'
+        f'<td class="txt">{e(f["text"])}</td><td><select aria-label="상태">'
+        + ''.join(f'<option value="{k}"{" selected" if f["status"] == k else ""}>{v}</option>' for k, v in FB_STATUS.items())
+        + f'</select></td><td><textarea aria-label="답장" maxlength="{FB_MAX}">{e(f.get("reply", ""))}</textarea></td>'
+        '<td><button type="button">저장</button> <span role="status"></span></td></tr>'
+        for f in sorted(sorted(fb_rows(), key=lambda f: f['at'], reverse=True), key=lambda f: f['status'] == 'done'))
+    fb = fb or '<tr><td colspan="6">아직 받은 의견이 없습니다</td></tr>'
+    users = ''.join(f'<tr><td>{e(m)}</td><td>{e(r)}</td><td>{e(auth.person_of(m) or "—")}</td><td>{e(str(c)[:10])}</td></tr>'
+                    for m, c, r in auth.users())
+    from tools import gpt_review
+    limits = {'review': gpt_review.LIMIT, 'explain': gpt_review.EXPLAIN_LIMIT}
+    gpt = ''.join(f'<tr><td>{d}</td>' + ''.join(f'<td>{t.get(k, 0)}' + (f' / {n}' if i == 0 else '') + '</td>'
+                                                for k, n in limits.items()) + f'<td>{tok:,}</td></tr>'
+                  for i, (d, t, tok) in enumerate(gpt_usage()))
+    files = sorted((dashboard.DATA / 'artifact').glob('*.csv'), key=lambda p: p.stat().st_mtime, reverse=True)
+    fresh = ''.join(f'<tr><td>{e(p.name)}</td><td{" class=old" if time.time() - p.stat().st_mtime > 3 * 86400 else ""}>'
+                    f'{datetime.fromtimestamp(p.stat().st_mtime):%m-%d %H:%M} ({ago(p.stat().st_mtime)})</td></tr>' for p in files)
+    fresh = fresh or '<tr><td colspan="2">자료 폴더가 비어 있습니다</td></tr>'
+    body = (f'<main><h1>관리</h1>'
+            f'<section><h2>받은 의견</h2><p class="note">반영함은 아래로. 답장을 쓰면 보낸 사람이 의견 보내기 창에서 봅니다.</p><div class="wrap"><table class="fb">'
+            f'<tr><th>시각</th><th>보낸 사람</th><th>내용</th><th>상태</th><th>답장</th><th></th></tr>{fb}</table></div></section>'
+            f'<section><h2>계정</h2><p class="note">추가·초대는 서버에서 <code>.venv/bin/python -m tools.add_user</code></p><div class="wrap"><table>'
+            f'<tr><th>이메일</th><th>역할</th><th>전광판 이름</th><th>만든 날</th></tr>{users}</table></div></section>'
+            f'<section><h2>GPT 사용량 (최근 7일)</h2><p class="note">오늘 줄의 / 뒤는 하루 상한. 돈은 platform.openai.com Usage에서</p><div class="wrap"><table>'
+            f'<tr><th>날짜</th><th>주간 복기</th><th>이유 찾기</th><th>토큰</th></tr>{gpt}</table></div></section>'
+            f'<section><h2>자료 신선도</h2><p class="note">윈도우가 평일 15:50·17:30·21:00에 올림. 3일 넘으면 빨간색</p><div class="wrap"><table>'
+            f'<tr><th>파일</th><th>바뀐 때</th></tr>{fresh}</table></div></section></main>')
+    return HTMLResponse('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
+                        '<meta name="viewport" content="width=device-width, initial-scale=1"><title>관리</title>'
+                        f'<style>{ADMIN_CSS}</style></head><body>{topbar(request.state, "/admin")}{body}{ADMIN_JS}</body></html>')
 
 
 @app.get('/_blob/{bid}', include_in_schema=False)

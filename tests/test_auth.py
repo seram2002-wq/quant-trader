@@ -312,6 +312,37 @@ class Api(Base):
         self.assertEqual(self.c.get('/', follow_redirects=False).status_code, 200)
         self.assertEqual(self.c.get('/team').status_code, 200)
 
+    def test_feedback_reaches_admin_and_reply_comes_back_only_to_sender(self):
+        auth.set_password(TEAM, PW)
+        with mock.patch.object(personal_api, 'FEEDBACK', self.dir / 'fb.json'):
+            self.c.post('/login', data={'email': TEAM, 'password': PW})
+            page = self.c.get('/team').text
+            self.assertIn('<a href="/team#mine">내 복기</a>', page)
+            self.assertNotIn('href="/admin"', page)                                   # 팀원에겐 관리 링크 없음
+            self.assertEqual(self.c.get('/admin').status_code, 403)
+            self.assertEqual(self.c.post('/admin/feedback', json={'id': 'x', 'status': 'done'}).status_code, 403)
+            self.assertEqual(self.c.post('/team/feedback', json={'text': ' '}).status_code, 400)
+            self.assertEqual(self.c.post('/team/feedback', data={'text': 'form'}).status_code, 400)
+            self.assertEqual(self.c.post('/team/feedback', json={'text': '<b>차트가 안 떠요</b>'}).status_code, 200)
+            fid = self.c.get('/team/feedback').json()[0]['id']
+            self.assertNotIn('email', self.c.get('/team/feedback').json()[0])
+            self.c.post('/logout')
+            self.login()
+            admin = self.c.get('/admin')
+            self.assertEqual(admin.status_code, 200)
+            self.assertIn('&lt;b&gt;차트가 안 떠요', admin.text)                      # 글은 이스케이프
+            self.assertIn(TEAM, admin.text)                                           # 계정 표
+            self.assertEqual(self.c.get('/team/feedback').json(), [])                 # 남의 의견은 내 목록에 없음
+            self.assertEqual(self.c.post('/admin/feedback', json={'id': fid, 'status': 'bad'}).status_code, 400)
+            self.assertEqual(self.c.post('/admin/feedback', json={'id': 'nope', 'status': 'done'}).status_code, 404)
+            self.assertEqual(self.c.post('/admin/feedback', json={'id': fid, 'status': 'done', 'reply': '고쳤어요'}).status_code, 200)
+            self.c.post('/logout')
+            self.c.post('/login', data={'email': TEAM, 'password': PW})
+            mine = self.c.get('/team/feedback').json()[0]
+            self.assertEqual((mine['status'], mine['reply']), ('done', '고쳤어요'))
+            with mock.patch.object(personal_api, 'FB_PER_DAY', 1):
+                self.assertEqual(self.c.post('/team/feedback', json={'text': '또'}).status_code, 429)
+
     def test_login_screen_escapes_input(self):
         r = self.c.post('/login', data={'email': '"><script>x</script>', 'password': 'p'})
         self.assertNotIn('<script>x', r.text)
