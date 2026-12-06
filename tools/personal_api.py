@@ -363,18 +363,22 @@ def ago(ts):
     return f'{m}분 전' if m < 60 else f'{m // 60}시간 전' if m < 48 * 60 else f'{m // 1440}일 전'
 
 
-ADMIN_CSS = ('body{margin:0;padding:16px;font:14px/1.5 system-ui,"Malgun Gothic",sans-serif;background:#f5f5f7;color:#1d1d1f}'
-             'main{max-width:1280px;margin:0 auto}section{background:#fff;border-radius:12px;padding:16px 18px;margin:0 0 14px}'
-             'h1{font-size:20px;margin:4px 0 14px}h2{font-size:16px;margin:0 0 10px}p.note{color:#6e6e73;font-size:13px;margin:0 0 8px}'
-             'table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-top:1px solid #e5e5ea;vertical-align:top}'
-             'th{font-weight:600;color:#6e6e73;font-size:12px}td.txt{white-space:pre-wrap;max-width:420px}'
+ADMIN_CSS = ('body{margin:0;padding:16px;font:14px/1.5 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#F3F5EF;color:#14210E}'
+             'main{max-width:1280px;margin:0 auto;background:#F3F5EF;border-radius:24px;padding:20px;box-shadow:0 30px 70px -36px rgba(0,0,0,.55)}'
+             'section{background:#fff;border-radius:16px;padding:16px 18px;margin:0 0 14px}'
+             'h1{font-size:24px;font-weight:750;letter-spacing:-.035em;margin:4px 0 14px}h2{font-size:16px;margin:0 0 10px}p.note{color:#66705F;font-size:13px;margin:0 0 8px}'
+             'table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-top:1px solid #E3E8DC;vertical-align:top}'
+             'th{font-weight:600;color:#66705F;font-size:12px}td.txt{white-space:pre-wrap;max-width:420px}'
              'textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;border:1px solid #c7c7cc;border-radius:6px;padding:4px 6px;background:transparent;color:inherit}'
              'select,td button{font:inherit;padding:3px 8px;border-radius:6px;border:1px solid #c7c7cc;background:none;color:inherit}'
              '.old{color:#c9302c;font-weight:600}.wrap{overflow-x:auto}th{white-space:nowrap}'
              # 폰: 의견 표는 줄마다 카드처럼 세로로 쌓음
              '@media (max-width:640px){table.fb tr:first-child{display:none}table.fb tr,table.fb td{display:block}'
-             'table.fb tr{border-top:1px solid #e5e5ea;padding:8px 0}table.fb td{border:0;padding:3px 0;max-width:none}}'
-             '@media (prefers-color-scheme:dark){body{background:#000;color:#f2f2f7}section{background:#1c1c1e}th,td{border-color:#38383a}}')
+             'table.fb tr{border-top:1px solid #E3E8DC;padding:8px 0}table.fb td{border:0;padding:3px 0;max-width:none}}'
+             'td button{background:#B4E77D;color:#14210E;border-color:transparent;font-weight:600;white-space:nowrap}'
+             '@media (max-width:640px){body{padding:12px}main{padding:14px}}'
+             '@media (prefers-color-scheme:dark){body,main{background:#0E170B;color:#EEF3E8}section{background:#152112}th,td,table.fb tr{border-color:#26341F}'
+             'p.note,th{color:#94A08C}select,textarea{border-color:#3A4A33}}')
 
 ADMIN_JS = '''<script>
 document.querySelectorAll('tr[data-id]').forEach((tr) => {
@@ -433,21 +437,21 @@ def blob(bid: str = Path(..., pattern=r'^[0-9a-f]{32}$')):
 
 
 # ------------------------------------------------------------ 로그인 화면 (2블록)
-STYLE = '''body{font-family:system-ui,sans-serif;background:#f6f7f9;color:#1d2330;margin:0;display:grid;place-items:center;min-height:100vh}
-form,.box{background:#fff;padding:28px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);width:min(340px,calc(100vw - 32px));box-sizing:border-box}
+STYLE = '''body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#22401A linear-gradient(180deg,#1B3410 0%,#2A4A1B 45%,#4E6D3D 100%) fixed;color:#14210E;margin:0;display:grid;place-items:center;min-height:100vh;letter-spacing:-.01em}
+form,.box{background:#fff;padding:28px;border-radius:20px;box-shadow:0 30px 70px -30px rgba(0,0,0,.6);width:min(340px,calc(100vw - 32px));box-sizing:border-box}
 h1{font-size:20px;margin:0 0 16px}label{display:block;font-size:13px;margin:12px 0 4px}
 input{width:100%;padding:10px;border:1px solid #c9ced8;border-radius:8px;font-size:15px;box-sizing:border-box}
-button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:8px;background:#2a78d6;color:#fff;font-size:15px;cursor:pointer}
-.msg{font-size:13px;margin:10px 0 0;color:#c0392b}.ok{color:#1b7a4a}a{font-size:13px;color:#2a78d6}p{font-size:14px}
-@media (prefers-color-scheme:dark){body{background:#14171c;color:#e6e8ec}form,.box{background:#1d2128}
-input{background:#14171c;color:#e6e8ec;border-color:#3a404b}a{color:#5a9cf0}}'''
+button{margin-top:18px;width:100%;padding:11px;border:0;border-radius:12px;background:#B4E77D;color:#14210E;font-weight:650;font-size:15px;cursor:pointer}
+.msg{font-size:13px;margin:10px 0 0;color:#c0392b}.ok{color:#1b7a4a}a{font-size:13px;color:#2F5A1A}p{font-size:14px}
+@media (prefers-color-scheme:dark){body{background:#0A1306 linear-gradient(180deg,#070E04 0%,#0E1A0A 60%,#172612 100%) fixed;color:#EEF3E8}form,.box{background:#152112}
+input{background:#0E170B;color:#EEF3E8;border-color:#3A4A33}a{color:#B4E77D}}'''
 
 
 def screen(title, body, status=200):
     """로그인·찾기·재설정 화면의 틀. body에 넣는 값은 부르는 쪽에서 html.escape"""
     return HTMLResponse('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
                         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                        f'<title>{title} · 내 장부</title><style>{STYLE}</style></head><body>{body}</body></html>', status)
+                        f'<title>{title} · 내 장부</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><style>{STYLE}</style></head><body>{body}</body></html>', status)
 
 
 def message(msg, ok=False):

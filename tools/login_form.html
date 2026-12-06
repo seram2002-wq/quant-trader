@@ -4,14 +4,14 @@
 <style>
 .u403{
   --ux-surface:#FFFFFF;--ux-surface-2:#F5F3EF;--ux-ink:#16151B;--ux-ink-2:#57535F;--ux-ink-3:#8E8A97;
-  --ux-line-2:rgba(22,21,27,.17);--ux-accent:#2a78d6;--ux-accent-soft:rgba(42,120,214,.14);
+  --ux-line-2:rgba(22,21,27,.17);--ux-accent:#2F5A1A;--ux-accent-soft:rgba(47,90,26,.14);--ux-lime:#B4E77D;--ux-lime-ink:#14210E;
   --ux-mint:#119C72;--ux-danger:#D93A55;
   --ux-ease:cubic-bezier(.2,.8,.2,1);--ux-spring:cubic-bezier(.34,1.45,.64,1);
 }
 @media (prefers-color-scheme:dark){
   .u403{
-    --ux-surface:#14171c;--ux-surface-2:#252a33;--ux-ink:#e6e8ec;--ux-ink-2:rgba(230,232,236,.68);--ux-ink-3:rgba(230,232,236,.42);
-    --ux-line-2:rgba(255,255,255,.16);--ux-accent:#5a9cf0;--ux-accent-soft:rgba(90,156,240,.18);
+    --ux-surface:#152112;--ux-surface-2:#1E2B19;--ux-ink:#EEF3E8;--ux-ink-2:rgba(230,232,236,.68);--ux-ink-3:rgba(230,232,236,.42);
+    --ux-line-2:rgba(255,255,255,.16);--ux-accent:#B4E77D;--ux-accent-soft:rgba(180,231,125,.18);
     --ux-mint:#7EE8C0;--ux-danger:#FF7D8C;
   }
 }
@@ -48,7 +48,7 @@
 .u403-msg{min-height:24px;margin:0;padding:6px 4px 0;font-size:12px;font-weight:500;color:var(--ux-danger);opacity:0;transform:translateY(-4px);transition:opacity .2s,transform .35s var(--ux-spring)}
 .u403-msg.is-ok{color:var(--ux-mint)}
 .u403-msg.is-on{opacity:1;transform:none}
-.u403-go{position:relative;display:grid;place-items:center;width:100%;height:48px;margin:6px auto 0;padding:0;border:0;border-radius:14px;background:var(--ux-ink);color:var(--ux-surface);font-size:14.5px;font-weight:600;overflow:hidden;cursor:pointer;transition:width .55s var(--ux-spring),border-radius .45s var(--ux-ease),background .35s,color .35s,transform .4s var(--ux-spring)}
+.u403-go{position:relative;display:grid;place-items:center;width:100%;height:48px;margin:6px auto 0;padding:0;border:0;border-radius:14px;background:var(--ux-lime);color:var(--ux-lime-ink);font-size:14.5px;font-weight:600;overflow:hidden;cursor:pointer;transition:width .55s var(--ux-spring),border-radius .45s var(--ux-ease),background .35s,color .35s,transform .4s var(--ux-spring)}
 .u403-go:hover{transform:translateY(-1px)}
 .u403-go:active{transform:scale(.97,.94);transition-duration:.55s,.45s,.35s,.35s,.1s}
 .u403 .u403-go:focus-visible{outline:2px solid var(--ux-accent);outline-offset:3px}

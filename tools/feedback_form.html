@@ -2,18 +2,18 @@
 <!-- 의견 보내기 창: 모든 화면 상단 바(tools/personal_api.py topbar)에 붙음. 이름·이메일 칸은 로그인한 계정으로 대신해서 뺌 -->
 <style>
 .u428{
-  --ux-surface:#FFFFFF;--ux-surface-2:#F5F5F7;--ux-ink:#1D1D1F;--ux-ink-2:#57535F;--ux-ink-3:#8E8A97;
-  --ux-line:rgba(22,21,27,.09);--ux-line-2:rgba(22,21,27,.17);--ux-accent:#1D1D1F;--ux-accent-soft:rgba(29,29,31,.1);
+  --ux-surface:#FFFFFF;--ux-surface-2:#F1F4EC;--ux-ink:#14210E;--ux-ink-2:#4F5A48;--ux-ink-3:#838D7C;--ux-lime:#B4E77D;--ux-lime-ink:#14210E;
+  --ux-line:rgba(22,21,27,.09);--ux-line-2:rgba(22,21,27,.17);--ux-accent:#2F5A1A;--ux-accent-soft:rgba(47,90,26,.12);
   --ux-mint:#119C72;--ux-danger:#FF3B30;--ux-shadow:rgba(40,30,80,.14);--ux-shadow-strong:rgba(40,30,80,.3);
   --ux-ease:cubic-bezier(.2,.8,.2,1);--ux-spring:cubic-bezier(.34,1.45,.64,1);color-scheme:light}
 .u428.u428-dark{
-  --ux-surface:#1C1C1E;--ux-surface-2:#2C2C2E;--ux-ink:#F5F5F7;--ux-ink-2:rgba(244,240,232,.68);--ux-ink-3:rgba(244,240,232,.42);
-  --ux-line:rgba(255,255,255,.08);--ux-line-2:rgba(255,255,255,.16);--ux-accent:#F5F5F7;--ux-accent-soft:rgba(245,245,247,.15);
+  --ux-surface:#152112;--ux-surface-2:#1E2B19;--ux-ink:#EEF3E8;--ux-ink-2:rgba(238,243,232,.68);--ux-ink-3:rgba(238,243,232,.42);
+  --ux-line:rgba(255,255,255,.08);--ux-line-2:rgba(255,255,255,.16);--ux-accent:#B4E77D;--ux-accent-soft:rgba(180,231,125,.16);
   --ux-mint:#7EE8C0;--ux-danger:#FF453A;--ux-shadow:rgba(0,0,0,.45);--ux-shadow-strong:rgba(0,0,0,.72);color-scheme:dark}
 .u428,.u428 *,.u428 *::before,.u428 *::after{box-sizing:border-box}
 .u428{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);padding:18px;border:0;border-radius:22px;
   background:var(--ux-surface);color:var(--ux-ink);box-shadow:0 0 0 1px var(--ux-line),0 30px 60px -30px var(--ux-shadow-strong);
-  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;word-break:keep-all}
+  font:14px/1.5 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.01em;word-break:keep-all}
 .u428::backdrop{background:rgba(0,0,0,.35)}
 :where(.u428) :is(button,input,textarea){font:inherit;color:inherit}
 :where(.u428) button{cursor:pointer}
@@ -35,11 +35,11 @@
 .u428-in[aria-invalid="true"]{box-shadow:inset 0 0 0 1px var(--ux-danger),0 0 0 3px color-mix(in srgb,var(--ux-danger) 14%,transparent)}
 textarea.u428-in{height:96px;resize:none;line-height:1.5}
 .u428-who{font-size:11.5px;color:var(--ux-ink-3)}
-.u428-go{position:relative;height:40px;margin-top:2px;border:0;border-radius:11px;background:var(--ux-ink);color:var(--ux-surface);font-size:13px;font-weight:750;transition:transform .35s var(--ux-spring),opacity .15s}
+.u428-go{position:relative;height:40px;margin-top:2px;border:0;border-radius:11px;background:var(--ux-lime);color:var(--ux-lime-ink);font-size:13px;font-weight:750;transition:transform .35s var(--ux-spring),opacity .15s}
 .u428-go:hover{opacity:.9}
 .u428-go:active{transform:scale(.97)}
 .u428-go[aria-busy="true"]{color:transparent}
-.u428-go[aria-busy="true"]::after{content:"";position:absolute;left:50%;top:50%;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;border:2px solid var(--ux-surface);border-right-color:transparent;animation:u428-spin .7s linear infinite}
+.u428-go[aria-busy="true"]::after{content:"";position:absolute;left:50%;top:50%;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;border:2px solid var(--ux-lime-ink);border-right-color:transparent;animation:u428-spin .7s linear infinite}
 @keyframes u428-spin{to{transform:rotate(360deg)}}
 .u428-go:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
 .u428-er{margin:-2px 0 0;font-size:11px;font-weight:600;color:var(--ux-danger);text-align:center}

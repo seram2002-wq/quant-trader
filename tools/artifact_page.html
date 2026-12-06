@@ -3,33 +3,35 @@
 <style>
   /* 한 줄 개념: 사람 탭 → 날짜 → 장부 카드 → 손익 곡선 → 종목 1분봉 → v3, 그리고 주간 랭킹 탭 */
   /* 화면 모드: ☀️ 라이트 / 🌙 다크 둘 중 하나로 페이지 전체를 통일 (보는 사람 테마와 상관없이 고른 모드로) */
-  .qt { --rk-bg: #F5F5F7; --rk-card: #FFFFFF; --rk-fg: #1D1D1F; --rk-muted: #6E6E73; --rk-line: #E5E5EA; --rk-soft: #ECECF0;
-        --rk-up: #FF3B30; --rk-down: #007AFF; --rk-gold: #F5C542; --rk-silver: #C7CBD1; --rk-bronze: #D7975F; --rk-cut: #FF3B30;
+  /* 색: 깊은 숲색 틀 위의 밝은 화면 + 라임 포인트. 수익 빨강·손실 파랑은 그대로 */
+  .qt { --rk-bg: #F3F5EF; --rk-card: #FFFFFF; --rk-fg: #14210E; --rk-muted: #66705F; --rk-line: #E3E8DC; --rk-soft: #ECF0E6;
+        --rk-brand: #2F5A1A; --rk-lime: #B4E77D; --rk-lime-ink: #14210E;
+        --rk-up: #F04452; --rk-down: #3182F6; --rk-gold: #F5C542; --rk-silver: #C7CBD1; --rk-bronze: #D7975F; --rk-cut: #FF3B30;
         --color-bg: var(--rk-bg); --color-panel: var(--rk-card); --color-fg: var(--rk-fg); --color-fg-muted: var(--rk-muted);
         --color-border-line: var(--rk-line); --cds-text-secondary: var(--rk-muted); --cds-chart-grid: var(--rk-line);
         --cds-chart-axis: var(--rk-line); --cds-chart-reference: var(--rk-muted); --cds-chart-muted: var(--rk-muted);
         --cds-surface-popover: var(--rk-card); --cds-border: var(--rk-line); --qt-up: var(--rk-up); --qt-down: var(--rk-down);
         color-scheme: light; background: var(--rk-bg); color: var(--rk-fg); border-radius: 24px; padding: 20px;
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", var(--font-anthropic-sans), sans-serif;
+        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.01em; box-shadow: 0 30px 70px -36px rgba(0,0,0,.55);
         display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
-  .qt.qt-dark { --rk-bg: #000000; --rk-card: #1C1C1E; --rk-fg: #F5F5F7; --rk-muted: #8E8E93; --rk-line: #2C2C2E; --rk-soft: #2C2C2E;
-                --rk-up: #FF453A; --rk-down: #0A84FF; color-scheme: dark; }
+  .qt.qt-dark { --rk-bg: #0E170B; --rk-card: #152112; --rk-fg: #EEF3E8; --rk-muted: #94A08C; --rk-line: #26341F; --rk-soft: #1E2B19;
+                --rk-brand: #B4E77D; --rk-up: #FF5967; --rk-down: #4C9BFF; color-scheme: dark; }
   .qt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .qt .qt-card, .qt .qt-panel { border-radius: 18px; border-color: transparent; }
   .rk-avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--rk-soft); }
-  .qt-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .qt-title { font-family: inherit; font-weight: 750; font-size: 30px; letter-spacing: -0.035em; line-height: 1.15; margin: 0; text-wrap: balance; }
   .qt-lede { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); }
   .qt-tabs { display: flex; gap: var(--cds-gap-xs); flex-wrap: wrap; border-bottom: 1px solid var(--color-border-line); }
   .qt-tab { font: inherit; padding: var(--cds-pad-sm) var(--cds-pad-md); border: 0; background: transparent; color: var(--color-fg-muted);
             cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-  .qt-tab[aria-selected="true"] { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); border-bottom-color: var(--color-fg); }
+  .qt-tab[aria-selected="true"] { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); border-bottom-color: var(--rk-brand); }
   .qt-tab:focus-visible, .qt-stock:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
   .qt-sec { display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
   .qt-bar { display: flex; gap: var(--cds-gap-md); align-items: center; flex-wrap: wrap; }
   .qt-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--cds-gap-sm); }
   .qt-card, .qt-panel { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
   .qt-card-name { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); display: flex; gap: 6px; align-items: center; }
-  .qt-card-val { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
+  .qt-card-val { font-family: inherit; font-weight: 700; letter-spacing: -0.02em; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
   .qt-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
   .qt-panel h2, .qt-panel h3 { font-size: var(--cds-font-size-heading); margin: 0; }
   .qt-panel h3 { margin-top: var(--cds-gap-lg); }
@@ -95,7 +97,7 @@
   .rk-react button, .rk-chip, .rk-btn { font: inherit; font-size: 12px; border: 0; border-radius: 999px; background: var(--rk-soft);
                                         color: var(--rk-fg); padding: 4px 10px; cursor: pointer; }
   .rk-chip[aria-pressed="true"] { background: var(--rk-fg); color: var(--rk-bg); }
-  .rk-btn.rk-primary { background: var(--rk-down); color: #FFFFFF; font-weight: 600; padding: 8px 16px; }
+  .rk-btn.rk-primary { background: var(--rk-lime); color: var(--rk-lime-ink); font-weight: 650; padding: 8px 16px; }
   .rk-react button:focus-visible, .rk-btn:focus-visible, .rk-chip:focus-visible, .rk-seg button:focus-visible, .rk-edit:focus-visible { outline: 2px solid var(--rk-down); outline-offset: 2px; }
   .rk-block { width: 100%; border-radius: 14px 14px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
               padding-top: 10px; font-size: 30px; font-weight: 700; color: #1D1D1F; }
@@ -148,7 +150,7 @@
   .qt { --ux-page: var(--rk-bg); --ux-surface: var(--rk-card); --ux-surface-2: var(--rk-soft); --ux-surface-3: var(--rk-line);
         --ux-ink: var(--rk-fg); --ux-ink-2: var(--rk-muted); --ux-ink-3: color-mix(in srgb, var(--rk-muted) 80%, transparent);
         --ux-line: var(--rk-line); --ux-line-2: color-mix(in srgb, var(--rk-fg) 17%, transparent);
-        --ux-accent: var(--rk-fg); --ux-accent-ink: var(--rk-card); --ux-accent-soft: color-mix(in srgb, var(--rk-fg) 9%, transparent);
+        --ux-accent: var(--rk-brand); --ux-accent-ink: var(--rk-card); --ux-accent-soft: color-mix(in srgb, var(--rk-brand) 12%, transparent);
         --ux-gain: var(--rk-up); --ux-loss: var(--rk-down);
         --ux-shadow: rgba(40,30,80,.14); --ux-shadow-strong: rgba(40,30,80,.3);
         --ux-ease: cubic-bezier(.2,.8,.2,1); --ux-spring: cubic-bezier(.34,1.45,.64,1); }
@@ -511,7 +513,10 @@
       <div data-draw="my-gpt" data-source="mine_review"></div>
     </div>
     <div class="qt-panel">
-      <h2>거래와 메모</h2>
+      <div class="qt-my-head">
+        <h2>거래와 메모</h2>
+        <select class="dash-select" data-draw="my-strat" data-source="mine_whatif" aria-label="볼 전략"></select>
+      </div>
       <p class="qt-note">메모는 나만 봅니다 (한 줄, 200자까지). 칸을 벗어나면 저장됩니다.
         <strong>이유 찾기</strong>를 누르면 그 거래의 차트와, 내 전략 설명에 비춘 GPT 설명(왜 이렇게 끝났나, 로직을 어디서 고쳐 볼지)이 열립니다.</p>
       <div style="overflow-x:auto" data-draw="my-trades" data-source="mine_whatif memos mine_explain"></div>
@@ -544,7 +549,7 @@
   window.qtColor = (i) => dash.colors[i % dash.colors.length];
   const ALL = ['lede', 'tabs', 'days', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
                'v3-rows', 'v3-empty', 'effect', 'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
-               'inspector', 'my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-trades'];
+               'inspector', 'my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-strat', 'my-trades'];
   window.qtRedraw = () => { window.qtSections(); ALL.forEach((n) => dash.draw(n)); };
 
   // 섹션 보이기 (그림 밖에서는 hidden만 바꾼다)
@@ -1399,7 +1404,7 @@
   const mineRows = () => { const { from, to } = range(); return allMine().filter((r) => r.sell_day >= from && r.sell_day <= to); };
   const pnlOf = (r) => +r.qty * (+r.sell - +r.buy);
   const byTime = (a, b) => (a.sell_day + a.sell_hhmm > b.sell_day + b.sell_hhmm ? 1 : -1);
-  const myRedraw = () => ['my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-trades'].forEach((n) => dash.draw(n));
+  const myRedraw = () => ['my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-strat', 'my-trades'].forEach((n) => dash.draw(n));
   const tone = (v) => (v > 0 ? 'var(--ux-gain)' : v < 0 ? 'var(--ux-loss)' : '');
 
   // #030 기간 선택 달력: 시작을 누르고 커서를 옮기면 띠가 따라 늘고, 끝을 누르면 고정. 오늘 뒤는 못 고름, 내 거래가 있던 날엔 점
@@ -1780,6 +1785,8 @@
 
   // 표에서 그 거래를 펼치고 그 줄로 감 (수익률 분포에서 부름)
   const openTrade = (key) => {
+    const r = mineRows().find((x) => x.key === key);
+    if (r && q.myStrat && stratOf(r.book) !== q.myStrat) { q.myStrat = null; dash.draw('my-strat'); }
     openWhy.add(key);
     dash.draw('my-trades');
     const tr = [...document.querySelectorAll('#myreview tr[data-key]')].find((t) => t.dataset.key === key);
@@ -2019,9 +2026,27 @@
     text.replaceChildren(btn, note);
   };
 
+  // 거래와 메모: 전략으로 거르기. 전략 = 장부 이름에서 모의·/가상·과 버전(v1…)을 뗀 것 (장 마감 반전 v1·v2는 같은 전략)
+  const stratOf = (book) => book.replace(/^(모의|가상)·/, '').replace(/\s*v\d+$/, '');
+  const myStrats = () => [...new Set(mineRows().map((r) => stratOf(r.book)))].sort();
+  dash.draw('my-strat', (sel) => {
+    if (!window.QT_USER) return;
+    const list = myStrats();
+    if (q.myStrat && !list.includes(q.myStrat)) q.myStrat = null;
+    const sig = list.join('|');
+    if (sel._sig !== sig) {
+      sel._sig = sig;
+      const opt = (v, t) => { const o = mk('option', null, t); o.value = v; return o; };
+      sel.replaceChildren(opt('', `전략 전부 (${list.length}개)`), ...list.map((x) => opt(x, x)));
+      sel.onchange = () => { q.myStrat = sel.value || null; dash.draw('my-trades'); };
+    }
+    sel.value = q.myStrat || '';
+    sel.hidden = list.length < 2;                  // 전략이 하나뿐이면 고를 게 없음
+  });
+
   dash.draw('my-trades', (box) => {
     if (!window.QT_USER) return;
-    const rows = mineRows().slice().sort((a, b) => (a.sell_day + a.sell_hhmm < b.sell_day + b.sell_hhmm ? 1 : -1));
+    const rows = mineRows().filter((r) => !q.myStrat || stratOf(r.book) === q.myStrat).slice().sort((a, b) => (a.sell_day + a.sell_hhmm < b.sell_day + b.sell_hhmm ? 1 : -1));
     if (!rows.length) { box.replaceChildren(); return; }
     const memos = Object.fromEntries((ok('memos') || []).map((m) => [m.key, m.text]));
     const t = mk('table', 'qt-table');

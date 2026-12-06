@@ -6,19 +6,23 @@
 <title>퀀트 팀 전광판 (로컬)</title>
 <!-- claude.ai 팀 전광판(tools/artifact_page.html)을 이 PC에서 그대로 띄우는 틀. dash·claude 대신 아래 작은 흉내를 씀 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root { --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 16px; --cds-gap-xl: 24px;
           --cds-pad-sm: 6px; --cds-pad-md: 10px; --cds-pad-lg: 14px; --cds-radius: 10px;
           --cds-font-size-caption: 12px; --cds-font-size-body: 14px; --cds-font-size-heading: 16px; --cds-font-size-title: 26px;
           --cds-font-weight-medium: 600; --font-anthropic-serif: Georgia, "Times New Roman", serif;
-          --font-anthropic-sans: system-ui, "Malgun Gothic", sans-serif; --cds-shadow-popover: 0 6px 20px rgba(0,0,0,.15);
+          --font-anthropic-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; --cds-shadow-popover: 0 6px 20px rgba(0,0,0,.15);
           --color-bad: #d93a3a; }
-  body { margin: 0; padding: 16px; background: #e5e5ea; font: 14px/1.45 var(--font-anthropic-sans); }
+  body { margin: 0; padding: 16px; background: #22401A linear-gradient(180deg, #1B3410 0%, #2A4A1B 45%, #4E6D3D 100%) fixed; font: 14px/1.45 var(--font-anthropic-sans); }
+  /* 바깥 틀도 화면 모드를 따름 (메뉴 레일의 기본 틀보다 우선) */
+  body:has(#dash-root .qt) { background: #22401A linear-gradient(180deg, #1B3410 0%, #2A4A1B 45%, #4E6D3D 100%) fixed; }
+  body:has(#dash-root .qt.qt-dark) { background: #0A1306 linear-gradient(180deg, #070E04 0%, #0E1A0A 60%, #172612 100%) fixed; }
   .dash-select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--color-border-line, #ccc);
                  background-color: var(--color-panel, #fff); color: var(--color-fg, #111); }
   .dash-skeleton { opacity: .4; }
   [hidden] { display: none !important; }     /* 대시보드 틀과 같게: display를 준 요소도 hidden이면 숨김 */
-  .local-note { max-width: 1280px; margin: 0 auto 8px; font-size: 12px; color: #6e6e73; }
+  .local-note { max-width: 1280px; margin: 0 auto 8px; font-size: 12px; color: rgba(255,255,255,.72); }
   .local-note a { color: inherit; }
   #dash-root { max-width: 1280px; margin: 0 auto; }
 </style>

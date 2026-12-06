@@ -5,19 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>내 장부</title>
 <style>
-:root{--bg:#f6f6f4;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e3e3e0;--up:#d6336c;--down:#1c7ed6;--chip:#efefec;--accent:#1d1d1f}
-@media (prefers-color-scheme:dark){:root{--bg:#111113;--card:#1c1c1f;--ink:#f2f2f2;--sub:#9a9aa0;--line:#2c2c30;--up:#ff6b8f;--down:#5aa9ff;--chip:#2a2a2e;--accent:#f2f2f2}}
+:root{--bg:#F3F5EF;--card:#fff;--ink:#14210E;--sub:#66705F;--line:#E3E8DC;--up:#F04452;--down:#3182F6;--chip:#ECF0E6;--accent:#2F5A1A}
+@media (prefers-color-scheme:dark){:root{--bg:#0E170B;--card:#152112;--ink:#EEF3E8;--sub:#94A08C;--line:#26341F;--up:#FF5967;--down:#4C9BFF;--chip:#1E2B19;--accent:#B4E77D}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.01em}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 48px;background:var(--bg)}
+/* 서버(메뉴 레일 있음): 숲색 틀 위에 둥근 화면 한 장 */
+body:has(#qt-rail){padding:16px}body:has(#qt-rail) main{border-radius:24px;padding:24px 22px 48px;box-shadow:0 30px 70px -36px rgba(0,0,0,.55)}
+@media (max-width:640px){body:has(#qt-rail){padding:12px}body:has(#qt-rail) main{padding:18px 14px 40px}}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-h1{font-size:20px;margin:0}
+h1{font-size:24px;font-weight:750;letter-spacing:-.035em;margin:0}
 h2{font-size:15px;margin:28px 0 10px}
 h3{font-size:14px;margin:0}
-nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:16px}
-nav button{font:inherit;background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;color:var(--sub);cursor:pointer;white-space:nowrap}
-nav button[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
-nav button:focus-visible,select:focus-visible,.chip:focus-visible{outline:2px solid var(--down);outline-offset:2px}
+main>nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:16px}
+main>nav button{font:inherit;background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;color:var(--sub);cursor:pointer;white-space:nowrap}
+main>nav button[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
+main>nav button:focus-visible,select:focus-visible,.chip:focus-visible{outline:2px solid var(--down);outline-offset:2px}
 select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .sub{color:var(--sub);font-size:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
@@ -485,13 +488,13 @@ async function loadReports() {
 // ---------------------------------------------------------------- 탭
 const loaders = {hist: loadHist, insight: async () => { await loadHist(); await loadReports(); }, watch: loadWatch, ops: loadReports};
 async function show(tab) {
-  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  document.querySelectorAll('main>nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
   document.querySelectorAll('section[role=tabpanel]').forEach(s => s.hidden = s.id !== 'tab-' + tab);
   $('day').hidden = !(tab === 'dash' || tab === 'ai');
   try { history.replaceState(null, '', '?tab=' + tab); } catch (e) {}
   if (loaders[tab] && !loaded[tab]) { loaded[tab] = true; await loaders[tab](); }
 }
-document.querySelector('nav').addEventListener('click', e => e.target.dataset.tab && show(e.target.dataset.tab));
+document.querySelector('main>nav').addEventListener('click', e => e.target.dataset.tab && show(e.target.dataset.tab));
 $('hist').addEventListener('click', e => { const tr = e.target.closest('tr.trow'); if (tr) openTrade(+tr.dataset.i); });
 $('hist').addEventListener('keydown', e => { const tr = e.target.closest('tr.trow'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTrade(+tr.dataset.i); } });
 $('dlg-close').addEventListener('click', () => $('trade-dlg').close());
