@@ -558,7 +558,7 @@
     const rank = S.view === 'rank', mine = S.view === 'mine';
     document.querySelectorAll('#replay').forEach((e) => { e.hidden = rank || mine; });
     document.querySelectorAll('#myreview').forEach((e) => { e.hidden = !mine; });
-    document.querySelectorAll('#tabs').forEach((e) => { e.hidden = mine; });   // 내 복기는 내 것만이라 사람 탭이 필요 없음
+    document.querySelectorAll('#tabs, #lede').forEach((e) => { e.hidden = mine; });   // 내 복기는 내 것만이라 사람 탭·그날 한 사람 요약이 필요 없음
     document.querySelectorAll('#ranking').forEach((e) => { e.hidden = !rank; });
     const hasV3 = (ok('v3') || []).some((r) => r.person === S.person);
     document.querySelectorAll('.mine').forEach((e) => { e.hidden = rank || mine || !hasV3; });
