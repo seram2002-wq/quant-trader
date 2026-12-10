@@ -147,6 +147,10 @@ class Runner:
         return self.infos[code]
 
     # ------------------------------------------------------------ 한 바퀴
+    def buying(self, now):
+        start, end = (market.at(x) for x in self.strategy.buy_window)
+        return start <= hhmm(now) < end
+
     def step(self, now):
         t, s = hhmm(now), self.strategy
         start, end = (market.at(x) for x in s.buy_window)
@@ -354,11 +358,12 @@ def main():
             return
         dart_check.run()                            # 10분마다 (v2 매수 시간에는 1분마다) 오늘 새 공시
         news_check.run(runners)                     # 뉴스 판정 그림자 기록 (따로 스레드, 매매에 안 씀)
-        for r in runners:
+        # 매수 시간인 장부 먼저: 모의 일괄 매도가 종목당 ~40초씩 걸려 짧은 매수 창(밤사이 15:18~15:20)을 놓친 적이 있음 (12/04)
+        for r in sorted(runners, key=lambda r: not r.buying(now)):
             if r.done:
                 continue
             try:
-                r.step(now)
+                r.step(datetime.now())              # 앞 장부가 오래 걸려도 지금 시각으로 판단
                 if r.last_error:
                     r.note.send('오류에서 복구되어 계속 진행합니다.')
                 r.last_error = ''
