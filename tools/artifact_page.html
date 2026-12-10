@@ -1920,7 +1920,7 @@
     const { from, to } = range();
     const sunday = (w) => window.qtYmd(new Date(window.qtDateOf(w).getTime() + 6 * 864e5));
     const reviews = (ok('mine_review') || []).filter((x) => x.week <= to && sunday(x.week) >= from).sort((a, b) => (a.week < b.week ? 1 : -1));
-    if (!reviews.length) { box.textContent = '이 기간에 만든 주간 복기가 없습니다.'; return; }
+    if (!reviews.length) { box.textContent = window.QT_USER.gpt === false ? 'GPT 주간 복기는 지금 꺼져 있습니다.' : '이 기간에 만든 주간 복기가 없습니다.'; return; }
     const list = (title, items) => {
       if (!items || !items.length) return [];
       const ul = mk('ul');
@@ -2013,6 +2013,7 @@
     }
     const e = explained.get(r.key) || (ok('mine_explain') || []).find((x) => x.key === r.key);
     if (e) { whyText(text, e); return; }
+    if (window.QT_USER && window.QT_USER.gpt === false) { text.replaceChildren(mk('p', 'qt-note', 'GPT 설명은 지금 꺼져 있습니다.')); return; }
     const btn = mk('button', 'qt-btn', 'GPT에게 이 거래 설명 듣기');
     const note = mk('p', 'qt-note', '내 전략 설명·분봉·만약에·메모를 보내 설명을 받습니다. 한 번 만든 설명은 저장되고, 하루 5번까지 새로 만들 수 있습니다. 30초쯤 걸립니다.');
     btn.onclick = async () => {

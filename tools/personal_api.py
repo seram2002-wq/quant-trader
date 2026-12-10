@@ -186,7 +186,8 @@ def team(request: Request):
     page = dashboard.team_page().decode('utf-8')
     st = request.state
     page = re.sub(r'<p class="local-note">.*?</p>', lambda _: topbar(st, '/team'), page, count=1, flags=re.S)
-    me = json.dumps({'id': uid(st.user), 'person': st.person, 'owner': st.role == 'owner'}, ensure_ascii=False)
+    me = json.dumps({'id': uid(st.user), 'person': st.person, 'owner': st.role == 'owner',
+                     'gpt': bool(os.getenv('OPENAI_API_KEY', '').strip())}, ensure_ascii=False)   # 키를 빼면 GPT 칸이 '꺼짐'으로
     me = me.replace('<', r'\u003c')                 # 이름에 </script>가 있어도 스크립트를 못 끊게
     # 화면이 누구인지 알게 (team_local.html의 흉내 스크립트보다 먼저 실행)
     return HTMLResponse(page.replace('<head>', f'<head><script>window.QT_USER = {me};</script>', 1))

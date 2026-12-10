@@ -23,6 +23,7 @@ GPT (v2·v3, trader/gpt.py, 둘이 합쳐 하루 GPT_LIMIT회 상한, 같은 날
     순위 상위 (남은 자리 + 2)종목에 종목별 자료(시세·추세·수급·공시·뉴스)를 주고 한 번씩 묻는다 → 진입 여부와 1 ~ 10점.
     진입이고 점수가 국면별 최소 점수(4·4·5·5·6) 이상인 종목만 산다. GPT가 실패하거나 상한·시간(150초)에 닿으면 그 종목은 사지 않는다.
 """
+import os
 import time
 from datetime import datetime, timedelta
 
@@ -337,6 +338,9 @@ class SurgeGpt(Surge):
         """순위 상위 (left + 2)종목을 GPT에 하나씩 묻고, 통과한 종목을 순위대로 left개.
         15:15 일괄 매도·15:18 밤사이 매수를 늦추지 않게 전체 GPT_DEADLINE초가 지나면 더 묻지 않는다"""
         regime, started, chosen = SHARED['regime'], time.time(), []
+        if not os.getenv('OPENAI_API_KEY', '').strip():      # GPT 끔 (.env에서 키를 뺌): 묻지 않고 안 삼
+            self.log('GPT 꺼짐 (.env에 OPENAI_API_KEY 없음) : 오늘 새로 사지 않음')
+            return []
         for code, info, quote, reason in ranked[:left + 2]:
             if len(chosen) >= left or time.time() - started > GPT_DEADLINE:
                 break

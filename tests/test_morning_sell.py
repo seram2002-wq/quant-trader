@@ -33,12 +33,15 @@ class BuyFirst(unittest.TestCase):
     def test_overnight_runs_first_in_its_window(self):
         def runner(window):
             r = run.Runner.__new__(run.Runner)
-            r.strategy = SimpleNamespace(buy_window=window)
+            r.strategy = SimpleNamespace(buy_window=window, rebalance_time=None)
             return r
         rev, night = runner((-60, -30)), runner((-12, -10))
         now = datetime(2026, 12, 4, 15, 19, 55)
         self.assertEqual(sorted([rev, night], key=lambda r: not r.buying(now)), [night, rev])
         self.assertFalse(night.buying(datetime(2026, 12, 4, 15, 20, 0)))
+        surge = runner((5, -15))
+        surge.strategy.rebalance_time = -30                 # 급등주: 매수 창 안이어도 앞으로 오지 않음
+        self.assertFalse(surge.buying(datetime(2026, 12, 4, 15, 0, 0)))
 
 
 if __name__ == '__main__':

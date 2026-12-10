@@ -148,6 +148,9 @@ class Runner:
 
     # ------------------------------------------------------------ 한 바퀴
     def buying(self, now):
+        """매수 창 안인지. 종목 교체 전략(급등주)은 buy_window를 안 써서 제외: 첫 판단 조회가 길어 맨 뒤에 돌아야 함 (config order 2)"""
+        if self.strategy.rebalance_time is not None:
+            return False
         start, end = (market.at(x) for x in self.strategy.buy_window)
         return start <= hhmm(now) < end
 
