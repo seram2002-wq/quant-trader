@@ -22,6 +22,7 @@
   .qt-title { font-family: inherit; font-weight: 750; font-size: 30px; letter-spacing: -0.035em; line-height: 1.15; margin: 0; text-wrap: balance; }
   .qt-lede { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); }
   .qt-tabs { display: flex; gap: var(--cds-gap-xs); flex-wrap: wrap; border-bottom: 1px solid var(--color-border-line); }
+  .qt-tabs[hidden] { display: none; }
   .qt-tab { font: inherit; padding: var(--cds-pad-sm) var(--cds-pad-md); border: 0; background: transparent; color: var(--color-fg-muted);
             cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .qt-tab[aria-selected="true"] { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); border-bottom-color: var(--rk-brand); }
@@ -557,6 +558,7 @@
     const rank = S.view === 'rank', mine = S.view === 'mine';
     document.querySelectorAll('#replay').forEach((e) => { e.hidden = rank || mine; });
     document.querySelectorAll('#myreview').forEach((e) => { e.hidden = !mine; });
+    document.querySelectorAll('#tabs').forEach((e) => { e.hidden = mine; });   // 내 복기는 내 것만이라 사람 탭이 필요 없음
     document.querySelectorAll('#ranking').forEach((e) => { e.hidden = !rank; });
     const hasV3 = (ok('v3') || []).some((r) => r.person === S.person);
     document.querySelectorAll('.mine').forEach((e) => { e.hidden = rank || mine || !hasV3; });
