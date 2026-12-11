@@ -48,3 +48,14 @@ class Api(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Bubbles(unittest.TestCase):
+    def test_owner_writes_only_own_bubble(self):
+        from types import SimpleNamespace as NS
+        owner = NS(user='a@x', role='owner', person='세람')
+        mine = {'person': '세람', 'text': 'hi'}
+        other = {'person': '민재', 'text': 'hi'}
+        self.assertTrue(personal_api.may_write(f"data/team/bubbles/{personal_api.pid('세람')}", mine, owner))
+        self.assertFalse(personal_api.may_write(f"data/team/bubbles/{personal_api.pid('민재')}", other, owner))
+        self.assertTrue(personal_api.may_write('data/team/strategy/x', {'person': '민재'}, owner))   # 전략 설명은 주인이 계속 고침

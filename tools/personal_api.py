@@ -163,7 +163,7 @@ def pid(name):
 
 
 def may_write(doc, data, state):
-    """리액션은 누구나, 찜은 자기 목록만, 말풍선·전략 설명은 자기 이름 것만 (owner는 모두)"""
+    """리액션은 누구나, 찜은 자기 목록만, 말풍선은 자기 이름 것만, 전략 설명은 자기 것만 (owner는 전략 설명만 모두)"""
     kind, name = doc.rsplit('/', 1)
     if kind == 'data/team/reactions':
         return True
@@ -172,7 +172,7 @@ def may_write(doc, data, state):
         if kind == mine + 'memos':                   # 매매 메모: 한 줄, 자기 목록에만
             return isinstance(data.get('text'), str) and len(data['text']) <= MEMO_MAX and isinstance(data.get('key'), str)
         return kind == mine + 'watch/people'
-    if state.role == 'owner':
+    if state.role == 'owner' and kind != 'data/team/bubbles':
         return True
     me = state.person
     if not me or data.get('person') != me:

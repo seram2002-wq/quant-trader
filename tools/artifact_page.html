@@ -597,6 +597,7 @@
   // 로그인한 사람 (VM 서버에서만 있음). 없으면(아티팩트·이 PC) 예전처럼 모두 고칠 수 있음
   window.qtMe = (window.QT_USER || {}).person || null;
   window.qtCanEdit = (p) => !window.QT_USER || Boolean(window.QT_USER.owner) || window.QT_USER.person === p;
+  window.qtIsMe = (p) => !window.QT_USER || window.QT_USER.person === p;   // 말풍선은 주인도 자기 것만
   const ok = (id) => { const s = dash.data(id); return s.status === 'ok' ? s.data : null; };
   window.qtOk = ok;
   window.qtWon = (x) => (x > 0 ? '+' : '') + d3.format(',')(Math.round(+x));
@@ -1211,7 +1212,7 @@
     if (say) { t.dataset.source = 'bubbles'; t.dataset.field = 'text'; t.dataset.where = `person=${window.qtEnc(r.person)}`; }
     const edit = el('button', 'rk-edit', '✎'); edit.type = 'button'; edit.setAttribute('aria-label', `${r.person} 말풍선 고치기`);
     edit.onclick = () => openBubble(r.person);
-    edit.hidden = !window.qtCanEdit(r.person);
+    edit.hidden = !window.qtIsMe(r.person);
     bubble.append(t, edit);
     const name = el('div', 'rk-name', r.person);
     if (starred(r.person)) name.append(el('span', 'rk-star', '★'));
@@ -1401,7 +1402,7 @@
   });
 
   dash.draw('bubble-person', (sel) => {
-    const people = [...new Set((ok('ranking') || []).map((r) => r.person))].filter(window.qtCanEdit);
+    const people = [...new Set((ok('ranking') || []).map((r) => r.person))].filter(window.qtIsMe);
     sel.replaceChildren(...people.map((p) => new Option(p, p)));
     sel.value = q.bubblePerson || people[0] || '';
     sel.onchange = () => { q.bubblePerson = sel.value; document.querySelectorAll('#bubble-text').forEach((e) => { e.value = bubbleOf(sel.value); }); };
