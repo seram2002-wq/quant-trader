@@ -3,9 +3,9 @@
 <style>
   /* 한 줄 개념: 사람 탭 → 날짜 → 장부 카드 → 손익 곡선 → 종목 1분봉 → v3, 그리고 주간 랭킹 탭 */
   /* 화면 모드: ☀️ 라이트 / 🌙 다크 둘 중 하나로 페이지 전체를 통일 (보는 사람 테마와 상관없이 고른 모드로) */
-  /* 색: 깊은 숲색 틀 위의 밝은 화면 + 라임 포인트. 수익 빨강·손실 파랑은 그대로 */
-  .qt { --rk-bg: #F3F5EF; --rk-card: #FFFFFF; --rk-fg: #14210E; --rk-muted: #66705F; --rk-line: #E3E8DC; --rk-soft: #ECF0E6;
-        --rk-brand: #2F5A1A; --rk-lime: #B4E77D; --rk-lime-ink: #14210E;
+  /* 색: 라이트는 남색 틀 + 연민트, 다크는 남색 + 청록 (Color Hunt 131b2b·0b132b 팔레트). 수익 빨강·손실 파랑은 그대로 */
+  .qt { --rk-bg: #EEF5F2; --rk-card: #FFFFFF; --rk-fg: #131B2B; --rk-muted: #56687A; --rk-line: #D8E5E0; --rk-soft: #E2EFEA;
+        --rk-brand: #2F4A63; --rk-lime: #CFEAE0; --rk-lime-ink: #131B2B;
         --rk-up: #F04452; --rk-down: #3182F6; --rk-gold: #F5C542; --rk-silver: #C7CBD1; --rk-bronze: #D7975F; --rk-cut: #FF3B30;
         --color-bg: var(--rk-bg); --color-panel: var(--rk-card); --color-fg: var(--rk-fg); --color-fg-muted: var(--rk-muted);
         --color-border-line: var(--rk-line); --cds-text-secondary: var(--rk-muted); --cds-chart-grid: var(--rk-line);
@@ -14,8 +14,8 @@
         color-scheme: light; background: var(--rk-bg); color: var(--rk-fg); border-radius: 24px; padding: 20px;
         font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.01em; box-shadow: 0 30px 70px -36px rgba(0,0,0,.55);
         display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
-  .qt.qt-dark { --rk-bg: #0E170B; --rk-card: #152112; --rk-fg: #EEF3E8; --rk-muted: #94A08C; --rk-line: #26341F; --rk-soft: #1E2B19;
-                --rk-brand: #B4E77D; --rk-up: #FF5967; --rk-down: #4C9BFF; color-scheme: dark; }
+  .qt.qt-dark { --rk-bg: #0B132B; --rk-card: #1C2541; --rk-fg: #E8EEF5; --rk-muted: #9FB3C8; --rk-line: #2E3B5A; --rk-soft: #24304F;
+                --rk-brand: #5BC0BE; --rk-lime: #5BC0BE; --rk-lime-ink: #0B132B; --rk-up: #FF5967; --rk-down: #4C9BFF; color-scheme: dark; }
   .qt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .qt .qt-card, .qt .qt-panel { border-radius: 18px; border-color: transparent; }
   .rk-avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--rk-soft); }

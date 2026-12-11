@@ -3,18 +3,18 @@
 <style>
 /* 모든 화면 왼쪽의 메뉴 레일. 팀 전광판은 화면에서 고른 모드(.qt-dark), 다른 화면은 기기 설정을 따라 .u040-dark를 붙임 */
 .u040{
-  --ux-page:#EEF5E6;--ux-surface-2:#F1F4EC;--ux-ink:#10200A;--ux-line:rgba(20,33,14,.08);--ux-accent:#2F5A1A;
-  --ux-grad:linear-gradient(135deg,#D4F7A8,#8FD15A);--r-lime:#B4E77D;--r-lime-ink:#14210E;
+  --ux-page:#EEF5F2;--ux-surface-2:#E8F1EE;--ux-ink:#131B2B;--ux-line:rgba(19,27,43,.08);--ux-accent:#2F4A63;
+  --ux-grad:linear-gradient(135deg,#CFEAE0,#5B91A3);--r-lime:#CFEAE0;--r-lime-ink:#131B2B;
   --ux-ease:cubic-bezier(.2,.8,.2,1);--ux-spring:cubic-bezier(.34,1.45,.64,1);
-  --r-bg:#F3F5EF;--r-fg:#14210E;--r-ring:transparent;--r-shadow:0 30px 70px -36px rgba(0,0,0,.55);
+  --r-bg:#EEF5F2;--r-fg:#131B2B;--r-ring:transparent;--r-shadow:0 30px 70px -36px rgba(0,0,0,.55);
   --rw:76px;
 }
 .u040.u040-dark{
-  --r-bg:#0B1508;--r-fg:#EEF3E8;--r-ring:rgba(255,255,255,.07);--ux-accent:#B4E77D;
+  --r-bg:#0B132B;--r-fg:#E8EEF5;--r-ring:rgba(255,255,255,.07);--ux-accent:#5BC0BE;--r-lime:#5BC0BE;--r-lime-ink:#0B132B;
 }
-/* 화면 바깥 틀: 깊은 숲색 (팀 전광판은 team_local.html이 화면 모드에 맞춰 덮어씀) */
-body:has(#qt-rail){background:#22401A linear-gradient(180deg,#1B3410 0%,#2A4A1B 45%,#4E6D3D 100%) fixed;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-@media (prefers-color-scheme:dark){body:has(#qt-rail){background:#0A1306 linear-gradient(180deg,#070E04 0%,#0E1A0A 60%,#172612 100%) fixed}}
+/* 화면 바깥 틀: 남색 (팀 전광판은 team_local.html이 화면 모드에 맞춰 덮어씀) */
+body:has(#qt-rail){background:#1F3047 linear-gradient(180deg,#131B2B 0%,#2F4A63 45%,#5B91A3 100%) fixed;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+@media (prefers-color-scheme:dark){body:has(#qt-rail){background:#070C1E linear-gradient(180deg,#050916 0%,#0B132B 60%,#1C2541 100%) fixed}}
 .u040.is-wide{--rw:200px}
 .u040,.u040 *,.u040 *::before,.u040 *::after{box-sizing:border-box}
 .u040{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
