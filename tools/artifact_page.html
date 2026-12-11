@@ -11,16 +11,50 @@
         --color-border-line: var(--rk-line); --cds-text-secondary: var(--rk-muted); --cds-chart-grid: var(--rk-line);
         --cds-chart-axis: var(--rk-line); --cds-chart-reference: var(--rk-muted); --cds-chart-muted: var(--rk-muted);
         --cds-surface-popover: var(--rk-card); --cds-border: var(--rk-line); --qt-up: var(--rk-up); --qt-down: var(--rk-down);
-        color-scheme: light; background: var(--rk-bg); color: var(--rk-fg); border-radius: 24px; padding: 20px;
-        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.01em; box-shadow: 0 24px 60px -36px rgba(47,74,99,.35);
+        color-scheme: light; background: var(--qt-sheet); color: var(--rk-fg); border-radius: 28px; padding: 0 32px 32px;
+        --qt-sheet: rgba(255,255,255,.62); --qt-ring: rgba(255,255,255,.8); --qt-hair: rgba(19,27,43,.07); --qt-pill: rgba(19,27,43,.04);
+        backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.01em; box-shadow: 0 0 0 1px var(--qt-ring) inset, 0 24px 60px -40px rgba(47,74,99,.35);
         display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
   .qt.qt-dark { --rk-bg: #0B132B; --rk-card: #1C2541; --rk-fg: #E8EEF5; --rk-muted: #9FB3C8; --rk-line: #2E3B5A; --rk-soft: #24304F;
-                --rk-brand: #5BC0BE; --rk-lime: #5BC0BE; --rk-lime-ink: #0B132B; --rk-up: #FF5967; --rk-down: #4C9BFF; color-scheme: dark; }
+                --rk-brand: #5BC0BE; --rk-lime: #5BC0BE; --rk-lime-ink: #0B132B; --rk-up: #FF5967; --rk-down: #4C9BFF; color-scheme: dark;
+                --qt-sheet: rgba(11,19,43,.78); --qt-ring: rgba(232,238,245,.06); --qt-hair: rgba(232,238,245,.08); --qt-pill: rgba(232,238,245,.06); }
   .qt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-  /* 칸 구분은 있는 듯 없는 듯: 아주 옅은 테두리 + 퍼진 그림자 (다크는 그림자 대신 위쪽 빛 한 줄) */
-  .qt .qt-card, .qt .qt-panel { border-radius: 18px; border-color: rgba(19,27,43,.05);
-        box-shadow: 0 1px 2px rgba(19,27,43,.03), 0 10px 28px -18px rgba(47,74,99,.18); }
-  .qt.qt-dark .qt-card, .qt.qt-dark .qt-panel { border-color: rgba(232,238,245,.05); box-shadow: inset 0 1px 0 rgba(232,238,245,.04); }
+  /* 칸 구분은 있는 듯 없는 듯: 상자 없이 여백과 가는 선만. 장부는 색 점·이름·손익 한 줄 */
+  .qt .qt-panel { background: none; border: 0; border-top: 1px solid var(--qt-hair); border-radius: 0; padding: 26px 0 0; }
+  .qt .qt-grid > .qt-panel { border-top: 0; padding-top: 0; }
+  .qt .qt-grid { border-top: 1px solid var(--qt-hair); padding-top: 26px; }
+  .qt .qt-cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 10px; }
+  .qt .qt-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: none; border: 0; border-radius: 14px; padding: 9px 12px; transition: background .2s; }
+  .qt .qt-card:hover { background: var(--qt-pill); }
+  .qt .qt-card-name { font-size: 13.5px; color: var(--rk-muted); min-width: 0; }
+  .qt .qt-card-name, .qt .qt-card-val { white-space: nowrap; }
+  .qt .qt-card-val { font-size: 15px; }
+  .qt .qt-card-val b { font-weight: 700 !important; }
+  .qt .qt-panel h2 { font-size: 18px; font-weight: 720; letter-spacing: -.02em; }
+  /* 위쪽 줄: 사람 탭(알약) + 화면 모드 */
+  .qt .qt-head { align-items: center; min-height: 80px; margin: 0 -32px; padding: 14px 32px; border-bottom: 1px solid var(--qt-hair); }
+  .qt .qt-tabs { border: 0; padding: 4px; border-radius: 999px; background: var(--qt-pill); gap: 2px; }
+  .qt .qt-tab { font-size: 15px; border: 0; margin: 0; padding: 7px 18px; border-radius: 999px; }
+  .qt .qt-tab[aria-selected="true"] { background: var(--rk-card); box-shadow: 0 1px 2px rgba(19,27,43,.06), 0 6px 16px -8px rgba(47,74,99,.3); }
+  .qt .qt-head .rk-seg { border-radius: 999px; background: var(--qt-pill); padding: 3px; }
+  .qt .qt-head .rk-seg button { border-radius: 999px; }
+  .qt-intro { padding-top: 4px; }
+  .qt .qt-title { font-size: 24px; }
+  /* 큰 숫자 셋: 상자 없이 세로 가는 선 */
+  .qt-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 0 8px; }
+  .qt-kpi { padding: 0 28px; border-left: 1px solid var(--qt-hair); min-width: 0; }
+  .qt-kpi:first-child { padding-left: 2px; border-left: 0; }
+  .qt-kpi h4 { margin: 0 0 4px; font-size: 14px; font-weight: 650; color: var(--rk-muted); }
+  .qt-kpi .v { font-size: 34px; font-weight: 780; letter-spacing: -.035em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qt-kpi p { margin: 6px 0 0; font-size: 13.5px; color: var(--rk-muted); font-variant-numeric: tabular-nums; }
+  @media (max-width: 900px) { .qt-kpis { grid-template-columns: 1fr; gap: 16px; } .qt-kpi { border-left: 0; padding-left: 2px; } }
+  .qt .qt-table th { background: var(--qt-pill); }
+  .qt .qt-table th:first-child { border-radius: 10px 0 0 10px; } .qt .qt-table th:last-child { border-radius: 0 10px 10px 0; }
+  .qt .qt-table th, .qt .qt-table td { padding: 9px 10px; }
+  .qt .qt-stock { border-color: transparent; background: var(--qt-pill); border-radius: 12px; padding: 8px 10px; }
+  .qt .qt-stock[aria-pressed="true"] { background: var(--rk-card); border-color: transparent; box-shadow: 0 1px 2px rgba(19,27,43,.06), 0 6px 16px -8px rgba(47,74,99,.3); }
+  @media (max-width: 560px) { .qt .qt-head { margin: 0 -12px; padding: 12px; } }
   .rk-avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--rk-soft); }
   .qt-title { font-family: inherit; font-weight: 750; font-size: 30px; letter-spacing: -0.035em; line-height: 1.15; margin: 0; text-wrap: balance; }
   .qt-lede { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); }
@@ -332,23 +366,24 @@
 
 <div class="qt">
   <header class="qt-head">
-    <div>
-      <h1 class="qt-title" id="title">퀀트 팀 전광판</h1>
-      <p class="qt-lede" id="lede"><span data-draw="lede" class="dash-skeleton">—</span></p>
-    </div>
+    <nav class="qt-tabs" id="tabs" role="tablist" aria-label="사람과 주간 랭킹" data-draw="tabs"></nav>
     <div class="rk-seg" role="group" aria-label="화면 모드">
       <button type="button" id="mode-f1" aria-pressed="true">☀️ 라이트 · 🏁 전광판</button>
       <button type="button" id="mode-room" aria-pressed="false">🌙 다크 · 📈 트레이딩 룸</button>
     </div>
   </header>
 
-  <nav class="qt-tabs" id="tabs" role="tablist" aria-label="사람과 주간 랭킹" data-draw="tabs"></nav>
+  <div class="qt-intro">
+    <h1 class="qt-title" id="title">퀀트 팀 전광판</h1>
+    <p class="qt-lede" id="lede"><span data-draw="lede" class="dash-skeleton">—</span></p>
+  </div>
 
   <section class="qt-sec" id="replay">
     <div class="qt-bar">
       <div class="qt-pop" id="day" data-draw="days" data-source="daily"></div>
       <span class="qt-note">장 마감 반전 장부는 15:31 분봉 저장 뒤에 그날 곡선이 생깁니다.</span>
     </div>
+    <div class="qt-kpis" data-draw="kpis" data-source="daily"></div>
     <div class="qt-cards" id="cards" data-draw="cards"></div>
 
     <div class="qt-panel" id="pnl-panel">
@@ -551,7 +586,7 @@
   window.qtRm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.qtEnc = (v) => String(v).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
   window.qtColor = (i) => dash.colors[i % dash.colors.length];
-  const ALL = ['lede', 'tabs', 'days', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
+  const ALL = ['lede', 'tabs', 'days', 'kpis', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
                'v3-rows', 'v3-empty', 'effect', 'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
                'inspector', 'my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-strat', 'my-trades'];
   window.qtRedraw = () => { window.qtSections(); ALL.forEach((n) => dash.draw(n)); };
@@ -668,8 +703,7 @@
     if (q.view === 'rank') { el.textContent = '모의투자 계좌 장부끼리 주간 수익률을 비교합니다.'; return; }
     const rows = d.filter((r) => r.person === q.person && r.day === q.day);
     if (!rows.length) { el.textContent = '이날 기록이 없습니다.'; return; }
-    const best = d3.greatest(rows, (r) => +r.pnl), worst = d3.least(rows, (r) => +r.pnl);
-    el.textContent = `${q.person} · ${window.qtDate(q.day)}: 가장 좋은 장부는 ${best.book}, 가장 나쁜 장부는 ${worst.book}입니다.`;
+    el.textContent = `${q.person} · ${window.qtDate(q.day)} · 장부 ${rows.length}개`;
   });
 
   // #431 날짜 선택: 한 달 달력, 고를 수 있는 날은 enabled(기록이 있는 날)만. 방향키는 기록 있는 날로 건너뛰며 미리 보고, Enter·클릭으로 고름
@@ -823,6 +857,24 @@
       card.append(name, val);
       return card;
     }));
+  });
+
+  dash.draw('kpis', (el) => {
+    const rows = (ok('daily') || []).filter((r) => r.person === q.person && r.day === q.day);
+    if (!rows.length) { el.replaceChildren(); return; }
+    const sum = d3.sum(rows, (r) => +r.pnl), best = d3.greatest(rows, (r) => +r.pnl), worst = d3.least(rows, (r) => +r.pnl);
+    const up = rows.filter((r) => +r.pnl > 0).length, down = rows.filter((r) => +r.pnl < 0).length;
+    const kpi = (title, value, cls, note, noteCls) => {
+      const k = document.createElement('div'), h = document.createElement('h4'), v = document.createElement('div'), p = document.createElement('p');
+      k.className = 'qt-kpi'; h.textContent = title; v.className = 'v ' + (cls || ''); v.textContent = value; v.title = value;
+      p.className = noteCls || ''; p.textContent = note;
+      k.append(h, v, p);
+      return k;
+    };
+    el.replaceChildren(
+      kpi('오늘 장부 합계', window.qtWon(sum) + '원', window.qtSign(sum), `장부 ${rows.length}개 · 번 장부 ${up} · 잃은 장부 ${down}`),
+      kpi('가장 좋은 장부', best.book, '', window.qtWon(best.pnl) + '원', window.qtSign(best.pnl)),
+      kpi('가장 나쁜 장부', worst.book, '', window.qtWon(worst.pnl) + '원', window.qtSign(worst.pnl)));
   });
 
   const books = () => (ok('daily') || []).filter((r) => r.person === q.person && r.day === q.day).map((r) => r.book);

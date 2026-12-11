@@ -453,7 +453,7 @@ def blob(bid: str = Path(..., pattern=r'^[0-9a-f]{32}$')):
 
 
 # ------------------------------------------------------------ 로그인 화면 (2블록)
-STYLE = '''body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#CFE6E0 linear-gradient(135deg,#E4F2EE 0%,#CFEAE0 50%,#A9CDCF 100%) fixed;color:#131B2B;margin:0;display:grid;place-items:center;min-height:100vh;letter-spacing:-.01em}
+STYLE = '''body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:radial-gradient(900px 600px at 8% -10%,#E3F3EE,transparent 60%) fixed,radial-gradient(700px 500px at 100% 0%,#EDE9FB,transparent 60%) fixed,radial-gradient(800px 600px at 95% 100%,#FCEEE6,transparent 60%) fixed,radial-gradient(700px 500px at 30% 110%,#E6F0FA,transparent 60%) #F3F8F6 fixed;color:#131B2B;margin:0;display:grid;place-items:center;min-height:100vh;letter-spacing:-.01em}
 form,.box{background:#fff;padding:28px;border-radius:20px;box-shadow:0 30px 70px -30px rgba(0,0,0,.6);width:min(340px,calc(100vw - 32px));box-sizing:border-box}
 h1{font-size:20px;margin:0 0 16px}label{display:block;font-size:13px;margin:12px 0 4px}
 input{width:100%;padding:10px;border:1px solid #c9ced8;border-radius:8px;font-size:15px;box-sizing:border-box}
