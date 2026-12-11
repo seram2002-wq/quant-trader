@@ -193,11 +193,26 @@ def team(request: Request):
     return HTMLResponse(page.replace('<head>', f'<head><script>window.QT_USER = {me};</script>', 1))
 
 
+_team_json = {}     # name → (파일 시각, JSON): pnl·bars가 합쳐 JSON 24MB라 열 때마다 새로 만들면 e2-micro에서 몇 초
+
+
 @app.get('/team/data/{name}')
-def team_data(name: str):
-    """전광판 자료 하나 (data/artifact의 csv, strategy는 전략 요약)"""
-    rows = None if name in PRIVATE else dashboard.team_data(name)
-    return JSONResponse({'error': '없는 자료'}, 404) if rows is None else as_json(rows)
+def team_data(request: Request, name: str):
+    """전광판 자료 하나 (data/artifact의 csv, strategy는 전략 요약). 파일이 그대로면 만든 JSON을 다시 쓰고, 브라우저에 있으면 304"""
+    if name in PRIVATE:
+        return JSONResponse({'error': '없는 자료'}, 404)
+    path = dashboard.DATA / 'artifact' / f'{name}.csv'
+    stamp = path.stat().st_mtime_ns if path.exists() else 0     # strategy(json)는 배포 때 서버를 다시 켜니 0으로 충분
+    if _team_json.get(name, (None,))[0] != stamp:
+        rows = dashboard.team_data(name)
+        if rows is None:
+            return JSONResponse({'error': '없는 자료'}, 404)
+        _team_json[name] = (stamp, json.dumps(rows, ensure_ascii=False, default=str).encode('utf-8'))
+    etag = f'"{name}-{stamp}"'
+    head = {'ETag': etag, 'Cache-Control': 'no-cache'}           # no-cache = 매번 물어보되 같으면 다시 안 받음
+    if request.headers.get('if-none-match', '').removeprefix('W/') == etag:   # nginx gzip이 W/를 붙임
+        return Response(status_code=304, headers=head)
+    return Response(_team_json[name][1], media_type='application/json; charset=utf-8', headers=head)
 
 
 @app.get('/team/mine/{name}')

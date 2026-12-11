@@ -245,6 +245,8 @@ class Api(Base):
         self.assertNotIn('이 PC에서 보는', page.text)
         self.assertIsInstance(self.c.get('/team/data/strategy').json(), (dict, list))
         self.assertEqual(self.c.get('/team/data/no_such').status_code, 404)
+        tag = self.c.get('/team/data/strategy').headers['etag']                         # 그대로면 다시 안 보냄
+        self.assertEqual(self.c.get('/team/data/strategy', headers={'If-None-Match': 'W/' + tag}).status_code, 304)
         self.assertEqual(self.c.get('/me').json(), {'email': TEAM})
         self.assertEqual(self.c.get('/_blob/' + '0' * 32).status_code, 404)
 
