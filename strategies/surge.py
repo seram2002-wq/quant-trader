@@ -338,8 +338,8 @@ class SurgeGpt(Surge):
         """순위 상위 (left + 2)종목을 GPT에 하나씩 묻고, 통과한 종목을 순위대로 left개.
         15:15 일괄 매도·15:18 밤사이 매수를 늦추지 않게 전체 GPT_DEADLINE초가 지나면 더 묻지 않는다"""
         regime, started, chosen = SHARED['regime'], time.time(), []
-        if not os.getenv('OPENAI_API_KEY', '').strip():      # GPT 끔 (.env에서 키를 뺌): 묻지 않고 안 삼
-            self.log('GPT 꺼짐 (.env에 OPENAI_API_KEY 없음) : 오늘 새로 사지 않음')
+        if not (os.getenv('GEMINI_API_KEY', '').strip() or os.getenv('OPENAI_API_KEY', '').strip()):   # GPT 끔: 묻지 않고 안 삼
+            self.log('GPT 꺼짐 (.env에 GEMINI_API_KEY·OPENAI_API_KEY 없음) : 오늘 새로 사지 않음')
             return []
         for code, info, quote, reason in ranked[:left + 2]:
             if len(chosen) >= left or time.time() - started > GPT_DEADLINE:

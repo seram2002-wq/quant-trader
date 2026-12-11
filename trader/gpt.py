@@ -1,6 +1,8 @@
 """GPT 한 번 묻기 (OpenAI Chat Completions, JSON 스키마로 답 형식 고정) + 하루 호출 상한 + 기록
 
-.env: OPENAI_API_KEY (필수), OPENAI_MODEL (없으면 gpt-5-mini). 키는 로그·기록에 남기지 않는다.
+.env: OPENAI_API_KEY, OPENAI_MODEL (없으면 gpt-5-mini). 키는 로그·기록에 남기지 않는다.
+GEMINI_API_KEY가 있으면 GEMINI_TAGS(급등주)만 Gemini로 묻는다 (GEMINI_MODEL, 없으면 gemini-3.8-flash).
+  무료 사용분은 구글이 내용을 서비스 개선에 쓸 수 있어, 팀원 매매·메모가 들어가는 복기·설명(review, explain)은 보내지 않는다.
 비용은 키 주인의 OpenAI API 계정에서 나간다 (platform.openai.com Usage). 기록: data/gpt/YYYYMMDD.jsonl
 """
 import json
@@ -13,6 +15,9 @@ import requests
 
 API_URL = 'https://api.openai.com/v1/chat/completions'
 DEFAULT_MODEL = 'gpt-5-mini'
+GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent'
+GEMINI_MODEL = 'gemini-3.8-flash'
+GEMINI_TAGS = {'surge'}      # 종목·가격·뉴스 제목만 보내는 것. 팀원 자료가 들어가는 tag는 넣지 말 것
 LOG_DIR = Path(__file__).resolve().parent.parent / 'data' / 'gpt'
 
 
@@ -30,22 +35,41 @@ def calls_today(tag, day=None, log_dir=LOG_DIR):
 def ask(system, user, schema, name, tag, limit, extra=None, timeout=120, log_dir=LOG_DIR):
     """답(dict). tag별 오늘 호출이 limit 이상이면 GPTError (돈이 나가므로 묻기 전에 막는다).
     물을 때마다 질문·답·토큰 수를 기록한다. extra는 기록에만 남기는 값 (종목 코드 등)"""
-    key = os.getenv('OPENAI_API_KEY', '').strip()
+    gemini = os.getenv('GEMINI_API_KEY', '').strip() if tag in GEMINI_TAGS else ''
+    key = gemini or os.getenv('OPENAI_API_KEY', '').strip()
     if not key:
         raise GPTError('.env에 OPENAI_API_KEY가 없습니다')
     if calls_today(tag, log_dir=log_dir) >= limit:
         raise GPTError(f'오늘 {tag} GPT 호출 상한 {limit}회에 닿음')
-    model = os.getenv('OPENAI_MODEL', '').strip() or DEFAULT_MODEL
-    body = {'model': model,
-            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': user}],
-            'response_format': {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}}
+    if gemini:
+        model = os.getenv('GEMINI_MODEL', '').strip() or GEMINI_MODEL
+        url, head = GEMINI_URL.format(model), {'x-goog-api-key': key}     # 키를 URL에 넣지 않음 (오류 문구에 찍힐 수 있어서)
+        body = {'systemInstruction': {'parts': [{'text': system}]},
+                'contents': [{'role': 'user', 'parts': [{'text': user}]}],
+                'generationConfig': {'responseMimeType': 'application/json', 'responseJsonSchema': schema}}
+    else:
+        model = os.getenv('OPENAI_MODEL', '').strip() or DEFAULT_MODEL
+        url, head = API_URL, {'Authorization': f'Bearer {key}'}
+        body = {'model': model,
+                'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': user}],
+                'response_format': {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}}
     started = time.time()
     try:
-        res = requests.post(API_URL, json=body, timeout=timeout, headers={'Authorization': f'Bearer {key}'})
+        res = requests.post(url, json=body, timeout=timeout, headers=head)
     except requests.RequestException as ex:
         raise GPTError(f'연결 오류: {ex}') from None
     answer, err = None, None
-    if res.status_code == 200:
+    if res.status_code == 200 and gemini:
+        out = res.json()
+        cand = (out.get('candidates') or [{}])[0]
+        parts = (cand.get('content') or {}).get('parts') or []
+        text = ''.join(p.get('text', '') for p in parts if not p.get('thought'))
+        try:
+            answer = json.loads(text)
+        except ValueError:
+            err = f"답을 못 읽음 ({cand.get('finishReason') or out.get('promptFeedback')}): {text[:100]}"
+        usage = out.get('usageMetadata') or {}
+    elif res.status_code == 200:
         out = res.json()
         msg = out['choices'][0]['message']
         if msg.get('refusal'):

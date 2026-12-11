@@ -28,5 +28,20 @@ class Ask(unittest.TestCase):
         self.assertNotIn('k', json.dumps(rec['extra']))
 
 
+    def test_gemini_only_for_surge(self):
+        tmp = Path(tempfile.mkdtemp())
+        ok = mock.Mock(status_code=200)
+        ok.json.return_value = {'candidates': [{'content': {'parts': [{'text': '{"enter": false}'}]}}],
+                                'usageMetadata': {'promptTokenCount': 7}}
+        env = {'GEMINI_API_KEY': 'g', 'OPENAI_API_KEY': ''}
+        with mock.patch.dict('os.environ', env), mock.patch.object(gpt.requests, 'post', return_value=ok) as post:
+            self.assertEqual(gpt.ask('s', 'u', {}, 'n', tag='surge', limit=1, log_dir=tmp), {'enter': False})
+            self.assertIn('generativelanguage', post.call_args.args[0])
+            self.assertEqual(post.call_args.kwargs['headers'], {'x-goog-api-key': 'g'})
+            with self.assertRaisesRegex(gpt.GPTError, 'OPENAI_API_KEY'):             # 복기는 무료 Gemini로 보내지 않음
+                gpt.ask('s', 'u', {}, 'n', tag='review', limit=1, log_dir=tmp)
+        rec = json.loads(next(tmp.glob('*.jsonl')).read_text(encoding='utf-8'))
+        self.assertEqual(rec['usage']['promptTokenCount'], 7)
+
 if __name__ == '__main__':
     unittest.main()
