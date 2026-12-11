@@ -380,7 +380,7 @@ def ago(ts):
 
 
 ADMIN_CSS = ('body{margin:0;padding:16px;font:14px/1.5 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#EEF5F2;color:#131B2B}'
-             'main{max-width:1280px;margin:0 auto;background:#EEF5F2;border-radius:24px;padding:20px;box-shadow:0 30px 70px -36px rgba(0,0,0,.55)}'
+             'main{max-width:1280px;margin:0 auto;background:#EEF5F2;border-radius:24px;padding:20px;box-shadow:0 24px 60px -36px rgba(47,74,99,.35)}'
              'section{background:#fff;border-radius:16px;padding:16px 18px;margin:0 0 14px}'
              'h1{font-size:24px;font-weight:750;letter-spacing:-.035em;margin:4px 0 14px}h2{font-size:16px;margin:0 0 10px}p.note{color:#56687A;font-size:13px;margin:0 0 8px}'
              'table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-top:1px solid #D8E5E0;vertical-align:top}'
@@ -453,7 +453,7 @@ def blob(bid: str = Path(..., pattern=r'^[0-9a-f]{32}$')):
 
 
 # ------------------------------------------------------------ 로그인 화면 (2블록)
-STYLE = '''body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#1F3047 linear-gradient(180deg,#131B2B 0%,#2F4A63 45%,#5B91A3 100%) fixed;color:#131B2B;margin:0;display:grid;place-items:center;min-height:100vh;letter-spacing:-.01em}
+STYLE = '''body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#CFE6E0 linear-gradient(135deg,#E4F2EE 0%,#CFEAE0 50%,#A9CDCF 100%) fixed;color:#131B2B;margin:0;display:grid;place-items:center;min-height:100vh;letter-spacing:-.01em}
 form,.box{background:#fff;padding:28px;border-radius:20px;box-shadow:0 30px 70px -30px rgba(0,0,0,.6);width:min(340px,calc(100vw - 32px));box-sizing:border-box}
 h1{font-size:20px;margin:0 0 16px}label{display:block;font-size:13px;margin:12px 0 4px}
 input{width:100%;padding:10px;border:1px solid #c9ced8;border-radius:8px;font-size:15px;box-sizing:border-box}
