@@ -31,10 +31,9 @@ html.qt-rail.qt-rail-wide body{margin-left:248px!important}
 .u040-name{font-size:17px;font-weight:780;letter-spacing:-.03em;white-space:nowrap;opacity:0;transition:opacity .25s}
 .u040.is-wide .u040-name{opacity:1;transition:opacity .3s .15s}
 .u040-tog{position:absolute;right:-1px;top:16px;width:30px;height:36px;border:0;padding:0;border-radius:10px 0 0 10px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;display:grid;place-items:center;opacity:0;transition:opacity .2s}
-.u040-rail:hover .u040-tog,.u040-tog:focus-visible,.u040.is-wide .u040-tog{opacity:1}
-@media (hover:none){.u040-tog{opacity:1}}
-/* 마우스가 있는 넓은 화면: 버튼 없이 레일에 올리면 화면 위로 펼침 (화면은 밀지 않음) */
-@media (hover:hover) and (min-width:641px){.u040-tog{display:none}.u040.is-wide .u040-rail{box-shadow:1px 0 0 var(--r-edge),18px 0 48px -24px rgba(19,27,43,.3)}}
+.u040-tog{pointer-events:none}.u040-tog:focus-visible{opacity:1}   /* 키보드로 왔을 때만 보임. 마우스는 레일 빈 곳을 누름 */
+/* 넓은 화면: 레일 빈 곳(로고·여백)이나 ‹› 버튼을 누르면 펼치고, 화면은 그만큼 오른쪽으로 줄어듦 (내용을 가리지 않음) */
+@media (min-width:641px){.u040-rail{cursor:pointer}.u040-rail :is(a,button,form){cursor:pointer}}
 .u040-tog:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
 .u040-tog svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-spring)}
 .u040.is-wide .u040-tog svg{transform:rotate(180deg)}
@@ -72,7 +71,6 @@ html.qt-rail.qt-rail-wide body{margin-left:248px!important}
   .u040.is-wide .u040-rail{transform:none}
   .u040 .u040-name,.u040 .u040-it span,.u040 .u040-me span{opacity:1;transform:none}
   .u040 .u040-bd{left:150px}
-  .u040-tog{opacity:1}
   .u040-mob{display:grid;place-items:center;position:fixed;z-index:59;left:10px;top:8px;width:40px;height:40px;border:0;border-radius:12px;background:var(--r-bg);color:var(--r-fg);box-shadow:0 0 0 1px var(--r-ring),0 4px 14px rgba(0,0,0,.18)}
   .u040-mob svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
   .u040-mob:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
@@ -131,7 +129,7 @@ html.qt-rail.qt-rail-wide body{margin-left:248px!important}
   var tog = root.querySelector('.u040-tog'), mob = root.querySelector('.u040-mob');
   var hl = root.querySelector('.u040-hl'), links = Array.prototype.slice.call(root.querySelectorAll('.u040-nav a.u040-it'));
   var its = Array.prototype.slice.call(root.querySelectorAll('.u040-it'));
-  var phone = window.matchMedia('(max-width: 640px)'), mouse = window.matchMedia('(hover: hover) and (min-width: 641px)');
+  var phone = window.matchMedia('(max-width: 640px)');
   html.classList.add('qt-rail');
 
   // 펼침: 넓은 화면에서는 기억 (폰은 늘 접힌 채 시작)
@@ -142,24 +140,20 @@ html.qt-rail.qt-rail-wide body{margin-left:248px!important}
     tog.setAttribute('aria-label', w ? '메뉴 접기' : '메뉴 펼치기');
     mob.setAttribute('aria-expanded', String(w));
     if (save && !phone.matches) { try { localStorage.setItem('qt-rail-wide', w ? '1' : ''); } catch (e) { /* 이번 화면에서만 */ } }
+    // 화면 폭이 바뀌니 다 줄어든 뒤 차트를 새 폭으로 다시 그림 (차트는 창 크기 바뀜에 맞춰 다시 그림)
+    if (save) setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 650);
   }
   var saved = false;
   try { saved = localStorage.getItem('qt-rail-wide') === '1'; } catch (e) { /* 기본은 접힘 */ }
   root.classList.add('u040-init'); html.classList.add('qt-rail-init');
-  setWide(saved && !phone.matches && !mouse.matches, false);
+  setWide(saved && !phone.matches, false);
   requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('u040-init'); html.classList.remove('qt-rail-init'); }); });
-  // 마우스: 올리면 펼치고 벗어나면 접음 (잠깐 스쳐 지나갈 때는 안 열리게 0.12초 기다림). 키보드로 들어와도 펼침
-  var rail = root.querySelector('.u040-rail'), wait = 0;
-  function peek(w) {
-    clearTimeout(wait);
-    if (!mouse.matches) return;
-    if (w) wait = setTimeout(function () { root.classList.add('is-wide'); }, 120);
-    else root.classList.remove('is-wide');
-  }
-  rail.addEventListener('mouseenter', function () { peek(true); });
-  rail.addEventListener('mouseleave', function () { peek(false); });
-  rail.addEventListener('focusin', function (e) { if (e.target.matches(':focus-visible')) peek(true); });
-  rail.addEventListener('focusout', function (e) { if (!rail.contains(e.relatedTarget) && !rail.matches(':hover')) peek(false); });
+  // 레일 빈 곳을 눌러도 펼침·접음 (메뉴 항목·버튼은 원래 동작)
+  var rail = root.querySelector('.u040-rail');
+  rail.addEventListener('click', function (e) {
+    if (phone.matches || e.target.closest('a,button,form')) return;
+    setWide(!root.classList.contains('is-wide'), true);
+  });
   tog.addEventListener('click', function () { setWide(!root.classList.contains('is-wide'), true); });
   mob.addEventListener('click', function () { setWide(true, false); (links[0] || tog).focus(); });
   root.querySelector('.u040-dim').addEventListener('click', function () { setWide(false, false); });
