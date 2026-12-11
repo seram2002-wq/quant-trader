@@ -11,14 +11,14 @@
         --color-border-line: var(--rk-line); --cds-text-secondary: var(--rk-muted); --cds-chart-grid: var(--rk-line);
         --cds-chart-axis: var(--rk-line); --cds-chart-reference: var(--rk-muted); --cds-chart-muted: var(--rk-muted);
         --cds-surface-popover: var(--rk-card); --cds-border: var(--rk-line); --qt-up: var(--rk-up); --qt-down: var(--rk-down);
-        color-scheme: light; background: var(--qt-sheet); color: var(--rk-fg); border-radius: 28px; padding: 0 32px 32px;
-        --qt-sheet: rgba(255,255,255,.62); --qt-ring: rgba(255,255,255,.8); --qt-hair: rgba(19,27,43,.07); --qt-pill: rgba(19,27,43,.04);
+        color-scheme: light; background: var(--qt-sheet); color: var(--rk-fg); border-radius: 0; padding: 0 32px 40px; min-height: 100vh;
+        --qt-sheet: rgba(255,255,255,.3); --qt-ring: transparent; --qt-hair: rgba(19,27,43,.07); --qt-pill: rgba(19,27,43,.04);
         backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.01em; box-shadow: 0 0 0 1px var(--qt-ring) inset, 0 24px 60px -40px rgba(47,74,99,.35);
+        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.01em; box-shadow: none;
         display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
   .qt.qt-dark { --rk-bg: #0B132B; --rk-card: #1C2541; --rk-fg: #E8EEF5; --rk-muted: #9FB3C8; --rk-line: #2E3B5A; --rk-soft: #24304F;
                 --rk-brand: #5BC0BE; --rk-lime: #5BC0BE; --rk-lime-ink: #0B132B; --rk-up: #FF5967; --rk-down: #4C9BFF; color-scheme: dark;
-                --qt-sheet: rgba(11,19,43,.78); --qt-ring: rgba(232,238,245,.06); --qt-hair: rgba(232,238,245,.08); --qt-pill: rgba(232,238,245,.06); }
+                --qt-sheet: rgba(11,19,43,.35); --qt-ring: transparent; --qt-hair: rgba(232,238,245,.08); --qt-pill: rgba(232,238,245,.06); }
   .qt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   /* 칸 구분은 있는 듯 없는 듯: 상자 없이 여백과 가는 선만. 장부는 색 점·이름·손익 한 줄 */
   .qt .qt-panel { background: none; border: 0; border-top: 1px solid var(--qt-hair); border-radius: 0; padding: 26px 0 0; }
@@ -39,21 +39,46 @@
   .qt .qt-tab[aria-selected="true"] { background: var(--rk-card); box-shadow: 0 1px 2px rgba(19,27,43,.06), 0 6px 16px -8px rgba(47,74,99,.3); }
   .qt .qt-head .rk-seg { border-radius: 999px; background: var(--qt-pill); padding: 3px; }
   .qt .qt-head .rk-seg button { border-radius: 999px; }
-  .qt-intro { padding-top: 4px; }
-  .qt .qt-title { font-size: 24px; }
+  .qt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .qt .qt-head { gap: 12px; }
+  .qt-head-gap { flex: 1; }
+  .qt .qt-head .qt-pop-box { left: auto; right: 0; }
+  .qt .qt-head .qt-pop-btn { border-color: transparent; background: var(--qt-pill); border-radius: 999px; }
+  .qt-market { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+               background: var(--qt-pill); color: var(--rk-muted); white-space: nowrap; }
+  .qt-market::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .6; }
+  .qt-market.on { background: color-mix(in srgb, #22B07D 14%, transparent); color: #1F8A63; }
+  .qt-market.on::before { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, #22B07D 25%, transparent); }
+  .qt.qt-dark .qt-market.on { color: #5BD6A4; }
+  .qt-sh { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 24px; flex-wrap: wrap; margin-bottom: 6px; }
+  .qt-sh > div:first-child { flex: 1 1 320px; min-width: 0; }
+  .qt-sh .qt-legend { flex: 0 1 60%; justify-content: flex-end; margin: 4px 0 0; }
   /* 큰 숫자 셋: 상자 없이 세로 가는 선 */
-  .qt-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 0 8px; }
+  .qt-kpis { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 26px 0 14px; }
+  .qt-kpi:first-child .v.qt-up { text-shadow: 0 10px 34px color-mix(in srgb, var(--rk-up) 35%, transparent); }
+  .qt-kpi:first-child .v.qt-down { text-shadow: 0 10px 34px color-mix(in srgb, var(--rk-down) 35%, transparent); }
   .qt-kpi { padding: 0 28px; border-left: 1px solid var(--qt-hair); min-width: 0; }
   .qt-kpi:first-child { padding-left: 2px; border-left: 0; }
   .qt-kpi h4 { margin: 0 0 4px; font-size: 14px; font-weight: 650; color: var(--rk-muted); }
+  .qt-kpi .v small { font-size: 19px; font-weight: 650; margin-left: 6px; letter-spacing: -.02em; }
   .qt-kpi .v { font-size: 34px; font-weight: 780; letter-spacing: -.035em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .qt-kpi p { margin: 6px 0 0; font-size: 13.5px; color: var(--rk-muted); font-variant-numeric: tabular-nums; }
   @media (max-width: 900px) { .qt-kpis { grid-template-columns: 1fr; gap: 16px; } .qt-kpi { border-left: 0; padding-left: 2px; } }
   .qt .qt-table th { background: var(--qt-pill); }
   .qt .qt-table th:first-child { border-radius: 10px 0 0 10px; } .qt .qt-table th:last-child { border-radius: 0 10px 10px 0; }
   .qt .qt-table th, .qt .qt-table td { padding: 9px 10px; }
-  .qt .qt-stock { border-color: transparent; background: var(--qt-pill); border-radius: 12px; padding: 8px 10px; }
-  .qt .qt-stock[aria-pressed="true"] { background: var(--rk-card); border-color: transparent; box-shadow: 0 1px 2px rgba(19,27,43,.06), 0 6px 16px -8px rgba(47,74,99,.3); }
+  .qt .qt-grid { grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 36px; }
+  .qt .qt-stocks { gap: 0; }
+  @media (max-width: 720px) { .qt .qt-grid { grid-template-columns: 1fr; } .qt .qt-stocks { flex-direction: column; max-height: 320px; } }
+  .qt .qt-stock { display: flex; align-items: center; gap: 6px; border: 0; border-bottom: 1px solid var(--qt-hair); border-radius: 0; background: none; padding: 11px 10px; }
+  .qt .qt-stock em { font-style: normal; font-size: 12px; color: var(--rk-muted); }
+  .qt .qt-stock small.qt-tag { margin-left: auto; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .qt-tag-trade { background: color-mix(in srgb, var(--rk-up) 13%, transparent); color: var(--rk-up) !important; }
+  .qt-tag-held { background: color-mix(in srgb, #6A4FD0 14%, transparent); color: #6A4FD0 !important; }
+  .qt-tag-v3 { background: color-mix(in srgb, var(--rk-down) 13%, transparent); color: var(--rk-down) !important; }
+  .qt.qt-dark .qt-tag-held { color: #A996F2 !important; }
+  .qt .qt-stock:hover { background: var(--qt-pill); }
+  .qt .qt-stock[aria-pressed="true"] { background: color-mix(in srgb, var(--rk-brand) 9%, transparent); font-weight: 650; }
   @media (max-width: 560px) { .qt .qt-head { margin: 0 -12px; padding: 12px; } }
   .rk-avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--rk-soft); }
   .qt-title { font-family: inherit; font-weight: 750; font-size: 30px; letter-spacing: -0.035em; line-height: 1.15; margin: 0; text-wrap: balance; }
@@ -367,35 +392,37 @@
 <div class="qt">
   <header class="qt-head">
     <nav class="qt-tabs" id="tabs" role="tablist" aria-label="사람과 주간 랭킹" data-draw="tabs"></nav>
+    <div class="qt-head-gap"></div>
+    <div class="qt-pop" id="day" data-draw="days" data-source="daily"></div>
+    <span class="qt-market" id="market" data-draw="market"></span>
     <div class="rk-seg" role="group" aria-label="화면 모드">
       <button type="button" id="mode-f1" aria-pressed="true">☀️ 라이트 · 🏁 전광판</button>
       <button type="button" id="mode-room" aria-pressed="false">🌙 다크 · 📈 트레이딩 룸</button>
     </div>
   </header>
 
-  <div class="qt-intro">
+  <div class="qt-intro qt-sr">
     <h1 class="qt-title" id="title">퀀트 팀 전광판</h1>
     <p class="qt-lede" id="lede"><span data-draw="lede" class="dash-skeleton">—</span></p>
   </div>
 
   <section class="qt-sec" id="replay">
-    <div class="qt-bar">
-      <div class="qt-pop" id="day" data-draw="days" data-source="daily"></div>
-      <span class="qt-note">장 마감 반전 장부는 15:31 분봉 저장 뒤에 그날 곡선이 생깁니다.</span>
-    </div>
-    <div class="qt-kpis" data-draw="kpis" data-source="daily"></div>
+    <div class="qt-kpis" data-draw="kpis" data-source="trades equity_daily"></div>
     <div class="qt-cards" id="cards" data-draw="cards"></div>
 
     <div class="qt-panel" id="pnl-panel">
-      <h2>장부별 하루 손익</h2>
-      <p class="qt-note">자금 대비 %. 점선은 KODEX 200 시가 대비 %. 전날부터 들고 온 종목은 매입가 기준이라 밤사이 움직임도 들어갑니다.</p>
-      <div class="qt-legend" data-draw="pnl-legend"></div>
+      <div class="qt-sh">
+        <div><h2>장부별 하루 손익</h2>
+          <p class="qt-note">자금 대비 %. 점선은 KODEX 200 시가 대비 %. 전날부터 들고 온 종목은 매입가 기준이라 밤사이 움직임도 들어갑니다. 장 마감 반전 장부는 15:31 분봉 저장 뒤에 그날 곡선이 생깁니다.</p></div>
+        <div class="qt-legend" data-draw="pnl-legend"></div>
+      </div>
       <div class="qt-chart" id="pnl-chart" data-draw="pnl" data-source="pnl index"></div>
     </div>
 
     <div class="qt-grid">
       <div class="qt-panel" id="stock-panel">
-        <h2>종목</h2>
+        <h2>오늘 매매한 종목</h2>
+        <p class="qt-note">줄을 누르면 오른쪽에 1분봉</p>
         <div class="qt-stocks" data-draw="stocks" data-source="trades held v3"></div>
       </div>
       <div class="qt-panel" id="candle-panel">
@@ -586,7 +613,7 @@
   window.qtRm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.qtEnc = (v) => String(v).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
   window.qtColor = (i) => dash.colors[i % dash.colors.length];
-  const ALL = ['lede', 'tabs', 'days', 'kpis', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
+  const ALL = ['lede', 'tabs', 'days', 'market', 'kpis', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
                'v3-rows', 'v3-empty', 'effect', 'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
                'inspector', 'my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-strat', 'my-trades'];
   window.qtRedraw = () => { window.qtSections(); ALL.forEach((n) => dash.draw(n)); };
@@ -596,7 +623,8 @@
     const rank = S.view === 'rank', mine = S.view === 'mine';
     document.querySelectorAll('#replay').forEach((e) => { e.hidden = rank || mine; });
     document.querySelectorAll('#myreview').forEach((e) => { e.hidden = !mine; });
-    document.querySelectorAll('#tabs, #lede').forEach((e) => { e.hidden = mine; });   // 내 복기는 내 것만이라 사람 탭·그날 한 사람 요약이 필요 없음
+    document.querySelectorAll('#tabs, #lede').forEach((e) => { e.hidden = mine; });
+    document.querySelectorAll('#day, #market').forEach((e) => { e.hidden = rank || mine; });   // 내 복기는 내 것만이라 사람 탭·그날 한 사람 요약이 필요 없음
     document.querySelectorAll('#ranking').forEach((e) => { e.hidden = !rank; });
     const hasV3 = (ok('v3') || []).some((r) => r.person === S.person);
     document.querySelectorAll('.mine').forEach((e) => { e.hidden = rank || mine || !hasV3; });
@@ -859,22 +887,45 @@
     }));
   });
 
+  // 장 상태 칩: 고른 날이 오늘이면 지금 시각으로 장중·장 시작 전·장 마감, 지난 날이면 장 마감
+  dash.draw('market', (el) => {
+    const now = new Date(), today = window.qtYmd(now), hm = now.getHours() * 100 + now.getMinutes();
+    const live = q.day === today && hm >= 900 && hm < 1530;
+    el.classList.toggle('on', live);
+    el.textContent = q.day === today && hm < 900 ? '장 시작 전' : live ? '장중' : '장 마감';
+  });
+
   dash.draw('kpis', (el) => {
-    const rows = (ok('daily') || []).filter((r) => r.person === q.person && r.day === q.day);
-    if (!rows.length) { el.replaceChildren(); return; }
-    const sum = d3.sum(rows, (r) => +r.pnl), best = d3.greatest(rows, (r) => +r.pnl), worst = d3.least(rows, (r) => +r.pnl);
-    const up = rows.filter((r) => +r.pnl > 0).length, down = rows.filter((r) => +r.pnl < 0).length;
-    const kpi = (title, value, cls, note, noteCls) => {
+    const t = ok('trades'), eqs = ok('equity_daily');
+    if (!t || !q.day) { el.replaceChildren(); return; }
+    const mine = t.filter((r) => r.person === q.person);
+    const today = mine.filter((r) => r.day === q.day), sells = today.filter((r) => r.side === 'SELL' && r.profit != null);
+    const real = d3.sum(sells, (r) => +r.profit);
+    const upTo = mine.filter((r) => r.day <= q.day && r.side === 'SELL' && r.profit != null);
+    const win = upTo.filter((r) => +r.profit > 0).length, lose = upTo.length - win;
+    // 운용 자산은 모의 계좌만 (가상 장부는 평가액 기록이 없음). 고른 날 없으면 그 전 마지막 날
+    const eq = (eqs || []).filter((r) => r.person === q.person && r.day <= q.day);
+    const days = [...new Set(eq.map((r) => r.day))].sort(), d0 = days[days.length - 1], d1 = days[days.length - 2];
+    const sumOn = (d) => d3.sum(eq.filter((r) => r.day === d), (r) => +r.equity);
+    const aum = d0 ? sumOn(d0) : null, prev = d1 ? sumOn(d1) : null;
+    const pct = (a, b) => (b ? `${a - b >= 0 ? '+' : ''}${((a / b - 1) * 100).toFixed(2)}%` : '');
+    const kpi = (title, main, small, cls, note) => {
       const k = document.createElement('div'), h = document.createElement('h4'), v = document.createElement('div'), p = document.createElement('p');
-      k.className = 'qt-kpi'; h.textContent = title; v.className = 'v ' + (cls || ''); v.textContent = value; v.title = value;
-      p.className = noteCls || ''; p.textContent = note;
+      k.className = 'qt-kpi'; h.textContent = title; v.className = 'v ' + (cls || '');
+      v.append(document.createTextNode(main));
+      if (small) { const sm = document.createElement('small'); sm.textContent = small; v.append(sm); }
+      p.textContent = note;
       k.append(h, v, p);
       return k;
     };
     el.replaceChildren(
-      kpi('오늘 장부 합계', window.qtWon(sum) + '원', window.qtSign(sum), `장부 ${rows.length}개 · 번 장부 ${up} · 잃은 장부 ${down}`),
-      kpi('가장 좋은 장부', best.book, '', window.qtWon(best.pnl) + '원', window.qtSign(best.pnl)),
-      kpi('가장 나쁜 장부', worst.book, '', window.qtWon(worst.pnl) + '원', window.qtSign(worst.pnl)));
+      kpi('당일 실현 손익', window.qtWon(real) + '원', '', window.qtSign(real),
+          `매도 ${sells.length}건 · 번 거래 ${sells.filter((r) => +r.profit > 0).length} · 잃은 거래 ${sells.filter((r) => +r.profit < 0).length}`),
+      aum == null ? kpi('총 운용 자산', '—', '', '', '모의 계좌 평가액 기록이 없습니다')
+        : kpi('총 운용 자산', d3.format(',')(Math.round(aum)) + '원', '', '',
+              prev ? `${pct(aum, prev)} (${window.qtWon(aum - prev)}원) · 모의 계좌 ${window.qtDate(d0)}` : `모의 계좌 ${window.qtDate(d0)}`),
+      kpi('자동 매매 승률', upTo.length ? (win / upTo.length * 100).toFixed(1) + '%' : '—', upTo.length ? `(${win}승 ${lose}패)` : '', '',
+          `오늘 체결 ${today.length}건 · 지금까지 매도 ${upTo.length}건`));
   });
 
   const books = () => (ok('daily') || []).filter((r) => r.person === q.person && r.day === q.day).map((r) => r.book);
@@ -916,7 +967,10 @@
       b.className = 'qt-stock';
       b.setAttribute('aria-pressed', String(code === q.code));
       small.textContent = tag;
-      b.append(document.createTextNode(name), small);
+      const code_ = document.createElement('em');
+      code_.textContent = code;
+      small.className = 'qt-tag qt-tag-' + (tag === '매매' ? 'trade' : tag === '보유' ? 'held' : 'v3');
+      b.append(document.createTextNode(name), code_, small);
       b.onclick = () => { q.code = code; window.qtRedraw(); };
       return b;
     }));

@@ -7,34 +7,34 @@
   --ux-grad:linear-gradient(135deg,#CFEAE0,#5B91A3);--r-lime:#FFFFFF;--r-lime-ink:#131B2B;
   --ux-ease:cubic-bezier(.2,.8,.2,1);--ux-spring:cubic-bezier(.34,1.45,.64,1);
   --r-bg:rgba(255,255,255,.78);--r-fg:#131B2B;--r-ring:rgba(255,255,255,.7);--r-shadow:0 24px 60px -36px rgba(47,74,99,.35);
-  --rw:76px;
+  --rw:76px;--r-glass:rgba(255,255,255,.55);--r-edge:rgba(19,27,43,.07);
 }
 .u040.u040-dark{
-  --r-bg:#0B132B;--r-fg:#E8EEF5;--r-ring:rgba(255,255,255,.07);--ux-accent:#5BC0BE;--r-lime:#5BC0BE;--r-lime-ink:#0B132B;
+  --r-bg:#0B132B;--r-glass:rgba(11,19,43,.72);--r-edge:rgba(232,238,245,.08);--r-fg:#E8EEF5;--r-ring:rgba(255,255,255,.07);--ux-accent:#5BC0BE;--r-lime:#5BC0BE;--r-lime-ink:#0B132B;
 }
 /* 화면 바깥 틀: 로고색 그라데이션 (다크는 남색) (팀 전광판은 team_local.html이 화면 모드에 맞춰 덮어씀) */
 body:has(#qt-rail){background:radial-gradient(900px 600px at 8% -10%,#E3F3EE,transparent 60%) fixed,radial-gradient(700px 500px at 100% 0%,#EDE9FB,transparent 60%) fixed,radial-gradient(800px 600px at 95% 100%,#FCEEE6,transparent 60%) fixed,radial-gradient(700px 500px at 30% 110%,#E6F0FA,transparent 60%) #F3F8F6 fixed;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 @media (prefers-color-scheme:dark){body:has(#qt-rail){background:#070C1E linear-gradient(180deg,#050916 0%,#0B132B 60%,#1C2541 100%) fixed}}
-.u040.is-wide{--rw:200px}
+.u040.is-wide{--rw:248px}
 .u040,.u040 *,.u040 *::before,.u040 *::after{box-sizing:border-box}
 .u040{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   -webkit-font-smoothing:antialiased;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent;word-break:keep-all}
 :where(.u040) :is(button,a){font:inherit;color:inherit}
 :where(.u040) button{cursor:pointer}
 /* 레일 폭만큼 화면을 밀어냄 */
-html.qt-rail body{margin-left:96px!important;transition:margin-left .6s var(--qt-rail-ease,cubic-bezier(.2,.8,.2,1))}
-html.qt-rail.qt-rail-wide body{margin-left:220px!important}
-.u040-rail{position:fixed;z-index:60;left:10px;top:10px;bottom:10px;display:flex;flex-direction:column;width:var(--rw);padding:12px 10px;border-radius:24px;
-  background:var(--r-bg);color:var(--r-fg);box-shadow:0 0 0 1px var(--r-ring),var(--r-shadow,0 0 #0000);overflow:hidden;transition:width .6s var(--ux-spring)}
-.u040-top{display:flex;align-items:center;gap:10px;height:44px;margin-bottom:14px;flex:none}
-.u040-logo{width:36px;height:36px;flex:none;margin-left:10px;border-radius:12px;background:var(--ux-grad)}
-.u040-name{font-size:15.5px;font-weight:780;letter-spacing:-.03em;white-space:nowrap;opacity:0;transition:opacity .25s}
+html.qt-rail body{margin-left:76px!important;transition:margin-left .6s var(--qt-rail-ease,cubic-bezier(.2,.8,.2,1))}
+html.qt-rail.qt-rail-wide body{margin-left:248px!important}
+.u040-rail{position:fixed;z-index:60;left:0;top:0;bottom:0;display:flex;flex-direction:column;width:var(--rw);padding:22px 12px 16px;border-radius:0;
+  background:var(--r-glass);color:var(--r-fg);box-shadow:1px 0 0 var(--r-edge);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);overflow:hidden;transition:width .6s var(--ux-spring)}
+.u040-top{display:flex;align-items:center;gap:12px;height:48px;margin:0 2px 18px;padding-bottom:18px;box-sizing:content-box;border-bottom:1px solid var(--r-edge);flex:none}
+.u040-logo{width:40px;height:40px;flex:none;margin-left:6px;border-radius:12px;background:var(--ux-grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 16px -6px rgba(47,74,99,.5)}
+.u040-name{font-size:17px;font-weight:780;letter-spacing:-.03em;white-space:nowrap;opacity:0;transition:opacity .25s}
 .u040.is-wide .u040-name{opacity:1;transition:opacity .3s .15s}
 .u040-tog{position:absolute;right:-1px;top:16px;width:30px;height:36px;border:0;padding:0;border-radius:10px 0 0 10px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;display:grid;place-items:center;opacity:0;transition:opacity .2s}
 .u040-rail:hover .u040-tog,.u040-tog:focus-visible,.u040.is-wide .u040-tog{opacity:1}
 @media (hover:none){.u040-tog{opacity:1}}
 /* 마우스가 있는 넓은 화면: 버튼 없이 레일에 올리면 화면 위로 펼침 (화면은 밀지 않음) */
-@media (hover:hover) and (min-width:641px){.u040-tog{display:none}.u040.is-wide .u040-rail{box-shadow:0 0 0 1px var(--r-ring),0 18px 48px -12px rgba(19,27,43,.28)}}
+@media (hover:hover) and (min-width:641px){.u040-tog{display:none}.u040.is-wide .u040-rail{box-shadow:1px 0 0 var(--r-edge),18px 0 48px -24px rgba(19,27,43,.3)}}
 .u040-tog:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
 .u040-tog svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-spring)}
 .u040.is-wide .u040-tog svg{transform:rotate(180deg)}
@@ -43,7 +43,6 @@ html.qt-rail.qt-rail-wide body{margin-left:220px!important}
 .u040-hl{position:absolute;left:0;right:0;top:0;height:48px;border-radius:15px;background:var(--r-lime);transform:translateY(var(--y,0));transition:transform .5s var(--ux-spring),opacity .2s;pointer-events:none}
 .u040-hl.off{opacity:0}
 .u040:not(.u040-dark) .u040-hl{box-shadow:0 1px 2px rgba(19,27,43,.05),0 8px 20px -10px rgba(47,74,99,.35)}
-.u040:not(.u040-dark) .u040-rail{backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3)}
 .u040-it{position:relative;display:flex;align-items:center;gap:14px;width:100%;height:48px;margin:0;padding:0 0 0 16px;border:0;border-radius:15px;background:none;color:inherit;opacity:.62;text-align:left;text-decoration:none;transition:opacity .25s}
 .u040-it:hover,.u040-it[aria-current="page"]{opacity:1}
 .u040-it[aria-current="page"]{color:var(--r-lime-ink);transition:opacity .25s,color .2s .1s}
@@ -54,11 +53,12 @@ html.qt-rail.qt-rail-wide body{margin-left:220px!important}
 .u040.is-wide .u040-it span{opacity:1;transform:none;transition:opacity .3s var(--ux-ease),transform .5s var(--ux-spring);transition-delay:calc(.12s + var(--i) * 35ms)}
 .u040-sub form{margin:0}
 .u040-bd{position:absolute;left:34px;top:9px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#FF5A6E;color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;font-style:normal;box-shadow:0 0 0 2.5px var(--r-bg);transition:left .5s var(--ux-spring)}
-.u040.is-wide .u040-bd{left:150px}
-.u040-me{display:flex;align-items:center;gap:10px;height:52px;margin-top:8px;flex:none;padding:0 0 0 10px;border-radius:16px;background:color-mix(in srgb,currentColor 8%,transparent)}
-.u040-me i{width:34px;height:34px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFD3A8,#FF7A93 60%,#8B6CFF)}
-.u040-me span{font-size:13px;font-weight:650;white-space:nowrap;opacity:0;transition:opacity .25s}
-.u040-me small{display:block;font-size:11.5px;opacity:.6}
+.u040.is-wide .u040-bd{left:190px}
+.u040-me{display:flex;align-items:center;gap:12px;height:64px;margin-top:12px;flex:none;padding:12px 0 0 6px;border-top:1px solid var(--r-edge)}
+.u040-me i{width:40px;height:40px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFD3A8,#FF7A93 60%,#8B6CFF)}
+.u040-me span{font-size:14px;font-weight:650;white-space:nowrap;opacity:0;transition:opacity .25s}
+.u040-me small{display:block;font-size:12px;opacity:.7}
+.u040-me small::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22B07D;margin-right:5px;vertical-align:1px}
 .u040.is-wide .u040-me span{opacity:1;transition-delay:.25s}
 .u040-mob,.u040-dim{display:none}
 /* 처음 그릴 때는 기억해 둔 폭으로 바로 (움직임 없이) */
@@ -82,10 +82,34 @@ html.qt-rail.qt-rail-wide body{margin-left:220px!important}
 @media (prefers-reduced-motion:reduce){
   .u040 *,.u040 *::before,.u040 *::after,html.qt-rail body{transition-duration:.001ms!important;animation-duration:.001ms!important}
 }
+/* 리퀴드 글래스 (:where로 특이도를 0으로 두고 !important로 각 화면 기본 색을 덮음): 고른 탭·눌린 버튼은 유리 알약 (테두리 빛 + 위쪽 광택), 버튼 위에서는 커서를 따라 빛이 흐르고 누르면 젤리처럼 튕김 */
+@property --lx{syntax:'<percentage>';inherits:false;initial-value:50%}
+@property --ly{syntax:'<percentage>';inherits:false;initial-value:50%}
+@property --lg{syntax:'<number>';inherits:false;initial-value:0}
+:is(.qt-tab,.qt .rk-seg button,.qt-pop-btn,main>nav button,.chip,td button,.u040-it){
+  transition:--lx .35s cubic-bezier(.2,.8,.2,1),--ly .35s cubic-bezier(.2,.8,.2,1),--lg .35s,transform .45s cubic-bezier(.34,1.56,.64,1),box-shadow .3s,background-color .2s,opacity .25s,color .2s}
+:where(.qt .qt-tab[aria-selected="true"],.qt .rk-seg button[aria-pressed="true"],.qt-pop-btn,body:has(#qt-rail) main>nav button[aria-selected=true],body:has(#qt-rail) .chip[aria-pressed=true],body:has(#qt-rail) td button,.u040:not(.u040-dark) .u040-hl){
+  background-color:rgba(255,255,255,.55)!important;
+  background-image:radial-gradient(90px circle at var(--lx) var(--ly),rgba(255,255,255,calc(.25 + var(--lg) * .6)),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.35) 55%,rgba(255,255,255,.6))!important;
+  backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,1),inset 0 -1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.55),0 1px 2px rgba(19,27,43,.06),0 8px 22px -10px rgba(47,74,99,.4)!important}
+:where(.qt.qt-dark .qt-tab[aria-selected="true"],.qt.qt-dark .rk-seg button[aria-pressed="true"],.qt.qt-dark .qt-pop-btn){
+  background-color:rgba(255,255,255,.06)!important;
+  background-image:radial-gradient(90px circle at var(--lx) var(--ly),rgba(255,255,255,calc(.06 + var(--lg) * .22)),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.09),0 10px 26px -12px rgba(0,0,0,.7)!important}
+@media (prefers-color-scheme:dark){:where(body:has(#qt-rail) main>nav button[aria-selected=true],body:has(#qt-rail) .chip[aria-pressed=true]){
+  background-color:rgba(255,255,255,.06)!important;
+  background-image:radial-gradient(90px circle at var(--lx) var(--ly),rgba(255,255,255,calc(.06 + var(--lg) * .22)),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.09),0 10px 26px -12px rgba(0,0,0,.7)!important}}
+:is(.qt-tab,.qt .rk-seg button,.qt-pop-btn,main>nav button,.chip,td button,.u040-it):hover{transform:scale(1.04)}
+:is(.qt-tab,.qt .rk-seg button,.qt-pop-btn,main>nav button,.chip,td button,.u040-it).lg-press{transform:scale(.93,.88);transition:transform .12s cubic-bezier(.3,0,.6,1)}
+:is(.qt-tab,.qt .rk-seg button,.qt-pop-btn,main>nav button,.chip,td button,.u040-it).lg-jelly{animation:lg-jelly .7s cubic-bezier(.2,.9,.25,1)}
+@keyframes lg-jelly{0%{transform:scale(.93,.88)}30%{transform:scale(1.08,.95)}50%{transform:scale(.97,1.04)}70%{transform:scale(1.02,.99)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){:is(.qt-tab,.qt .rk-seg button,.qt-pop-btn,main>nav button,.chip,td button,.u040-it){transition:none!important;animation:none!important;transform:none!important}}
 </style>
 <div class="u040" id="qt-rail">
   <nav class="u040-rail" aria-label="화면">
-    <div class="u040-top"><span class="u040-logo" aria-hidden="true"></span><span class="u040-name">퀀트 팀</span></div>
+    <div class="u040-top"><span class="u040-logo" aria-hidden="true"></span><span class="u040-name">퀀트 팀 전광판</span></div>
     <button class="u040-tog" type="button" aria-expanded="false" aria-label="메뉴 펼치기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
     <ul class="u040-nav">
       <li class="u040-hl" role="presentation"></li>
@@ -160,6 +184,28 @@ html.qt-rail.qt-rail-wide body{margin-left:220px!important}
     if (cur) hl.style.setProperty('--y', cur.parentNode.offsetTop + 'px');
   }
   window.qtTopbar = place;
+
+  // 리퀴드 글래스: 커서 위치를 --lx/--ly로 (CSS가 0.35초에 걸쳐 따라가 액체처럼 보임), 누르면 젤리
+  var GLASS = '.qt-tab,.qt .rk-seg button,.qt-pop-btn,main>nav button,.chip,td button,.u040-it';
+  var lit = null;
+  document.addEventListener('pointermove', function (e) {
+    var b = e.target.closest && e.target.closest(GLASS);
+    if (lit && lit !== b) { lit.style.setProperty('--lg', '0'); lit.style.setProperty('--lx', '50%'); lit.style.setProperty('--ly', '50%'); lit.classList.remove('lg-press'); }
+    lit = b;
+    if (!b) return;
+    var r = b.getBoundingClientRect();
+    b.style.setProperty('--lx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+    b.style.setProperty('--ly', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+    b.style.setProperty('--lg', '1');
+  }, { passive: true });
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest && e.target.closest(GLASS);
+    if (b) { b.classList.remove('lg-jelly'); b.classList.add('lg-press'); }
+  });
+  document.addEventListener('pointerup', function () {
+    document.querySelectorAll('.lg-press').forEach(function (b) { b.classList.remove('lg-press'); void b.offsetWidth; b.classList.add('lg-jelly'); });
+  });
+  document.addEventListener('animationend', function (e) { if (e.animationName === 'lg-jelly') e.target.classList.remove('lg-jelly'); });
   window.addEventListener('hashchange', place);
   place();
 

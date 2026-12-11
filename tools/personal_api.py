@@ -394,7 +394,24 @@ ADMIN_CSS = ('body{margin:0;padding:16px;font:14px/1.5 "Pretendard Variable",Pre
              'td button{background:#CFEAE0;color:#131B2B;border-color:transparent;font-weight:600;white-space:nowrap}'
              '@media (max-width:640px){body{padding:12px}main{padding:14px}}'
              '@media (prefers-color-scheme:dark){body,main{background:#0B132B;color:#E8EEF5}section{background:#1C2541}th,td,table.fb tr{border-color:#2E3B5A}'
-             'p.note,th{color:#9FB3C8}select,textarea{border-color:#2E3B5A}}')
+             'p.note,th{color:#9FB3C8}select,textarea{border-color:#2E3B5A}}'
+             # 서버(메뉴 레일 있음): 팀 전광판과 같은 모양 (한 면, 상자 없이 가는 선, 알약 머리줄)
+             'body:has(#qt-rail){padding:0}'
+             'body:has(#qt-rail) main{max-width:none;min-height:100vh;border-radius:0;box-shadow:none;padding:0 32px 40px;background:rgba(255,255,255,.3);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}'
+             'body:has(#qt-rail) h1{display:flex;align-items:center;min-height:80px;margin:0 -32px 4px;padding:14px 32px;border-bottom:1px solid rgba(19,27,43,.07)}'
+             'body:has(#qt-rail) section{background:none;border-radius:0;padding:26px 0;margin:0;border-top:1px solid rgba(19,27,43,.07)}'
+             'body:has(#qt-rail) h1+section{border-top:0}'
+             'body:has(#qt-rail) h2{font-size:18px;font-weight:720;letter-spacing:-.02em}'
+             'body:has(#qt-rail) th{background:rgba(19,27,43,.04);border-top:0}'
+             'body:has(#qt-rail) th:first-child{border-radius:10px 0 0 10px}body:has(#qt-rail) th:last-child{border-radius:0 10px 10px 0}'
+             'body:has(#qt-rail) th,body:has(#qt-rail) td{padding:10px;border-color:rgba(19,27,43,.07)}'
+             'body:has(#qt-rail) select,body:has(#qt-rail) textarea{border-color:rgba(19,27,43,.12);background:rgba(255,255,255,.6)}'
+             'body:has(#qt-rail) td button{background:#fff;border-radius:999px;box-shadow:0 1px 2px rgba(19,27,43,.06),0 6px 16px -8px rgba(47,74,99,.3)}'
+             '@media (max-width:640px){body:has(#qt-rail) main{padding:0 14px 32px}body:has(#qt-rail) h1{margin:0 -14px 4px;padding:12px 14px}}'
+             '@media (prefers-color-scheme:dark){body:has(#qt-rail) main{background:rgba(11,19,43,.35)}'
+             'body:has(#qt-rail) section{background:none}body:has(#qt-rail) h1,body:has(#qt-rail) section,body:has(#qt-rail) th,body:has(#qt-rail) td{border-color:rgba(232,238,245,.08)}'
+             'body:has(#qt-rail) th{background:rgba(232,238,245,.06)}body:has(#qt-rail) select,body:has(#qt-rail) textarea{background:rgba(232,238,245,.05);border-color:rgba(232,238,245,.12)}'
+             'body:has(#qt-rail) td button{background:#5BC0BE;color:#0B132B;box-shadow:none}}')
 
 ADMIN_JS = '''<script>
 document.querySelectorAll('tr[data-id]').forEach((tr) => {

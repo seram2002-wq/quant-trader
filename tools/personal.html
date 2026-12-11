@@ -10,9 +10,6 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.01em}
 main{max-width:1100px;margin:0 auto;padding:20px 16px 48px;background:var(--bg)}
-/* 서버(메뉴 레일 있음): 로고색 틀 위에 둥근 화면 한 장 */
-body:has(#qt-rail){padding:16px}body:has(#qt-rail) main{border-radius:24px;padding:24px 22px 48px;box-shadow:0 24px 60px -36px rgba(47,74,99,.35)}
-@media (max-width:640px){body:has(#qt-rail){padding:12px}body:has(#qt-rail) main{padding:18px 14px 40px}}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 h1{font-size:24px;font-weight:750;letter-spacing:-.035em;margin:0}
 h2{font-size:15px;margin:28px 0 10px}
@@ -61,6 +58,32 @@ tr.trow:focus-visible{outline:2px solid var(--down);outline-offset:-2px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:6px}
 .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap;z-index:2}
+/* 서버(메뉴 레일 있음): 팀 전광판과 같은 모양. 파스텔 바탕 위에 한 면, 상자 없이 여백·가는 선, 알약 탭 */
+:root{--hair:rgba(19,27,43,.07);--pill:rgba(19,27,43,.04);--sheet:rgba(255,255,255,.3);--lift:0 1px 2px rgba(19,27,43,.06),0 6px 16px -8px rgba(47,74,99,.3)}
+@media (prefers-color-scheme:dark){:root{--hair:rgba(232,238,245,.08);--pill:rgba(232,238,245,.06);--sheet:rgba(11,19,43,.35);--lift:0 1px 2px rgba(0,0,0,.3)}}
+body:has(#qt-rail){padding:0}
+body:has(#qt-rail) main{max-width:none;min-height:100vh;margin:0;padding:0 32px 48px;background:var(--sheet);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+body:has(#qt-rail) header{min-height:80px;margin:0 -32px 18px;padding:14px 32px;border-bottom:1px solid var(--hair)}
+body:has(#qt-rail) main>nav{border:0;padding:4px;border-radius:999px;background:var(--pill);gap:2px;width:max-content;max-width:100%;margin-bottom:20px}
+body:has(#qt-rail) main>nav button{border:0;margin:0;padding:7px 18px;border-radius:999px;font-size:15px}
+body:has(#qt-rail) main>nav button[aria-selected=true]{background:var(--card);box-shadow:var(--lift)}
+body:has(#qt-rail) select{border-color:transparent;background:var(--pill);border-radius:999px;padding:6px 12px}
+body:has(#qt-rail) h2{font-size:18px;font-weight:720;letter-spacing:-.02em;margin:30px 0 12px}
+body:has(#qt-rail) .card{background:none;border:0;border-top:1px solid var(--hair);border-radius:0;padding:16px 4px}
+body:has(#qt-rail) .kpis{gap:0}
+body:has(#qt-rail) .kpis .card{border-top:0;border-left:1px solid var(--hair);padding:2px 22px}
+body:has(#qt-rail) .kpis .card:first-child{border-left:0;padding-left:2px}
+body:has(#qt-rail) .kpis .big{font-size:clamp(20px,2.1vw,28px);font-weight:780;letter-spacing:-.035em;white-space:nowrap}
+body:has(#qt-rail) .wrap{background:none;border:0;border-radius:0}
+body:has(#qt-rail) th{background:var(--pill);font-weight:600}
+body:has(#qt-rail) th:first-child{border-radius:10px 0 0 10px}body:has(#qt-rail) th:last-child{border-radius:0 10px 10px 0}
+body:has(#qt-rail) th,body:has(#qt-rail) td{border-color:var(--hair);padding:10px}
+body:has(#qt-rail) tr.trow:hover td{background:var(--pill)}
+body:has(#qt-rail) .chip{border-color:transparent;background:var(--pill);padding:5px 12px}
+body:has(#qt-rail) .chip[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--lift);font-weight:600}
+body:has(#qt-rail) .tag{background:var(--pill)}
+@media (max-width:640px){body:has(#qt-rail) main{padding:0 14px 40px}body:has(#qt-rail) header{margin:0 -14px 14px;padding:12px 14px}
+  body:has(#qt-rail) .kpis .card{border-left:0;border-top:1px solid var(--hair);padding:12px 2px}body:has(#qt-rail) .kpis .card:first-child{border-top:0}}
 </style>
 </head>
 <body>
