@@ -228,18 +228,23 @@ class Runner:
 
     def morning_sell(self, now):
         """전날(또는 그 전에) 산 종목을 판다. 오늘 산 종목은 그대로 둔다"""
+        # 개장 직후 몇 초는 거래량이 있어도 현재가·시가가 전날 값일 때가 있음 (11~12월 14번 중 7번) → 1분 뒤부터 판단
+        if hhmm(now) < market.at(1):
+            return
         today = now.strftime('%Y-%m-%d')
+        default = f'다음 날 {fmt(market.at(self.strategy.morning_exit))} 매도'
         for code in list(self.broker.positions):
             p = self.broker.positions[code]
             if p.get('time', '')[:10] < today:
                 quote = self.quotes.get(code)
-                if not quote.get('volume'):         # 시초가 직후 몇 초는 현재가가 아직 전날 종가 → 오늘 첫 거래 뒤에 판다
+                if not quote.get('volume'):
                     continue
                 self.prices[code] = quote['price']
-                reason = self.strategy.morning_reason(self.client, quote, hhmm(now),
-                                                      f'다음 날 {fmt(market.at(self.strategy.morning_exit))} 매도')
+                reason = self.strategy.morning_reason(self.client, quote, hhmm(now), default)
                 if reason:
-                    self.sell(code, quote['price'], reason)
+                    # '시가 매도'는 오늘 시가로 기록 (장 전 시장가 주문이면 시가에 체결). 모의계좌는 어차피 시장가 주문
+                    at_open = reason.startswith(default) and quote.get('open')
+                    self.sell(code, quote['open'] if at_open else quote['price'], reason)
 
     def rebalance(self):
         """목표 종목에 없는 보유 종목은 팔고, 새 종목은 산다. 오늘 한 번만"""

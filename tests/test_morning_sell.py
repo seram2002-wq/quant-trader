@@ -20,13 +20,24 @@ class MorningSell(unittest.TestCase):
         r.sell = lambda code, price, reason: r.sold.append(price)
         return r
 
-    def test_waits_for_first_trade(self):
-        r = self.runner({'price': 80630, 'volume': 0})       # 09:00:02, 아직 전날 종가
-        r.morning_sell(datetime(2026, 11, 27, 9, 0, 2))
+    def test_waits_a_minute_and_sells_at_open(self):
+        r = self.runner({'price': 83695, 'open': 83695, 'volume': 161396})   # 12/11 09:00:01, 거래량은 있는데 값은 전날 종가
+        r.morning_sell(datetime(2026, 12, 11, 9, 0, 1))
         self.assertEqual(r.sold, [])
-        r.quotes = SimpleNamespace(get=lambda code: {'price': 77370, 'volume': 152074})
-        r.morning_sell(datetime(2026, 11, 27, 9, 0, 7))
-        self.assertEqual(r.sold, [77370])
+        r.quotes = SimpleNamespace(get=lambda code: {'price': 79700, 'open': 79995, 'volume': 297000})
+        r.morning_sell(datetime(2026, 12, 11, 9, 1, 3))
+        self.assertEqual(r.sold, [79995])                    # 그때 현재가가 아니라 오늘 시가
+
+    def test_other_reasons_use_current_price(self):
+        r = self.runner({'price': 84510, 'open': 84610, 'volume': 300000})
+        r.strategy.morning_reason = lambda client, quote, t, default: '전날 밤 SOXX +5.08% → 9:02 매도'
+        r.morning_sell(datetime(2026, 12, 10, 9, 2, 3))
+        self.assertEqual(r.sold, [84510])
+
+    def test_waits_for_first_trade(self):
+        r = self.runner({'price': 80630, 'open': 0, 'volume': 0})
+        r.morning_sell(datetime(2026, 11, 27, 9, 1, 2))
+        self.assertEqual(r.sold, [])
 
 
 class BuyFirst(unittest.TestCase):
