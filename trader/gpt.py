@@ -19,6 +19,8 @@ GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/{}:generat
 GEMINI_MODEL = 'gemini-3.8-flash'
 GEMINI_TAGS = {'surge'}      # 종목·가격·뉴스 제목만 보내는 것. 팀원 자료가 들어가는 tag는 넣지 말 것
 LOG_DIR = Path(__file__).resolve().parent.parent / 'data' / 'gpt'
+RETRY_STATUS = {429, 500, 502, 503, 504}
+RETRY_WAITS = (3, 8)         # 초. 최대 3번 묻고, 그래도 실패면 GPTError
 
 
 class GPTError(Exception):
@@ -54,10 +56,14 @@ def ask(system, user, schema, name, tag, limit, extra=None, timeout=120, log_dir
                 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': user}],
                 'response_format': {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}}
     started = time.time()
-    try:
-        res = requests.post(url, json=body, timeout=timeout, headers=head)
-    except requests.RequestException as ex:
-        raise GPTError(f'연결 오류: {ex}') from None
+    for wait in RETRY_WAITS + (None,):                  # 서버 과부하(503 등)는 잠깐 뒤 다시. 기록·상한은 한 번으로 셈
+        try:
+            res = requests.post(url, json=body, timeout=timeout, headers=head)
+        except requests.RequestException as ex:
+            raise GPTError(f'연결 오류: {ex}') from None
+        if res.status_code not in RETRY_STATUS or wait is None:
+            break
+        time.sleep(wait)
     answer, err = None, None
     if res.status_code == 200 and gemini:
         out = res.json()

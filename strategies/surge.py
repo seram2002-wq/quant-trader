@@ -374,7 +374,7 @@ class SurgeGpt(Surge):
             return gpt.ask(SYSTEM, user, SCHEMA, 'surge_buy', tag='surge', limit=GPT_LIMIT, timeout=GPT_TIMEOUT,
                            extra={'code': code, 'name': name, 'regime': REGIMES[regime], 'version': self.VERSION})
         except Exception as ex:
-            self.log(f'GPT {name}({code}) 실패 : {ex}')
+            self.notify(f'GPT {name}({code}) 실패 (이 종목은 안 삼) : {str(ex)[:200]}')   # 슬랙에도, 바로 알 수 있게
             return None
 
 

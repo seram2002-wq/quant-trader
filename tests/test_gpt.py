@@ -43,5 +43,21 @@ class Ask(unittest.TestCase):
         rec = json.loads(next(tmp.glob('*.jsonl')).read_text(encoding='utf-8'))
         self.assertEqual(rec['usage']['promptTokenCount'], 7)
 
+    def test_retry_on_overload(self):
+        tmp = Path(tempfile.mkdtemp())
+        busy = mock.Mock(status_code=503, text='high demand')
+        ok = mock.Mock(status_code=200)
+        ok.json.return_value = {'choices': [{'message': {'content': '{"enter": true}'}}], 'usage': {}}
+        with mock.patch.dict('os.environ', {'OPENAI_API_KEY': 'k'}), mock.patch.object(gpt.time, 'sleep') as sleep, \
+                mock.patch.object(gpt.requests, 'post', side_effect=[busy, ok]) as post:
+            self.assertEqual(gpt.ask('s', 'u', {}, 'n', tag='t', limit=1, log_dir=tmp), {'enter': True})
+            self.assertEqual((post.call_count, sleep.call_count), (2, 1))
+        with mock.patch.dict('os.environ', {'OPENAI_API_KEY': 'k'}), mock.patch.object(gpt.time, 'sleep'), \
+                mock.patch.object(gpt.requests, 'post', return_value=busy) as post:
+            with self.assertRaisesRegex(gpt.GPTError, 'HTTP 503'):
+                gpt.ask('s', 'u', {}, 'n', tag='t2', limit=5, log_dir=tmp)
+            self.assertEqual(post.call_count, 3)                          # 3번 묻고 포기
+        self.assertEqual(gpt.calls_today('t2', log_dir=tmp), 1)          # 다시 묻기는 상한에 한 번만
+
 if __name__ == '__main__':
     unittest.main()
