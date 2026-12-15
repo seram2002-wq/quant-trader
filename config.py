@@ -21,10 +21,7 @@
 #                 같은 로직의 모의투자와 가상 결과 차이로 가상 장부가 얼마나 낙관적인지 재고,
 #                 실험 전략은 이 그림자 장부와 비교한다
 STRATEGIES = [
-    # 운영 후보: 모의투자 계좌에 실제 주문
-    {'strategy': 'close_reversal.CloseReversal', 'account': 'mock',
-     'capital': 10_000_000, 'budget': 0.24, 'max_positions': 4,
-     'channel': 'MOCK_SLACK_CHANNEL'},
+    # 2026-12-15 삭제: 모의 장 마감 반전 v1 (계열 전체 실패 판정, docs/backtest_summary.md 21, 26 ~ 30절). 장부는 data/archive/로 옮김
     # 운영 후보: 밤사이 보유 v2 (12-02 시작). 가상 v2와의 차이로 실제 체결 비용을 잰다 (docs 7·23·25절)
     # 매수 금액 = min(950만, 장부 현금, 계좌 매수 가능 금액)이라 돈이 모자라면 있는 만큼만 산다
     {'strategy': 'overnight_etf.OvernightEtfV2', 'account': 'mock',
