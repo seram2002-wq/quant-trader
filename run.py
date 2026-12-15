@@ -6,6 +6,7 @@
 전략 목록과 계좌(모의투자/가상) 설정은 config.py의 STRATEGIES에 있다.
 전략마다 장부, 슬랙 채널, 메시지 앞머리가 따로다.
 """
+import csv
 import os
 import sys
 import threading
@@ -495,6 +496,13 @@ def collect_minute_after_close(client, runners):
         print(f'{fmt(t)}까지 기다렸다가 오늘 분봉·공시를 저장합니다 ({wait / 60:.0f}분)')
         time.sleep(wait)
     held = {c for r in runners for c in r.broker.positions}
+    today = now.strftime('%Y-%m-%d')                # 오늘 사고판 종목도 (장중에 팔아 보유에 없는 종목, 전광판 분봉용)
+    for r in runners:
+        try:
+            with open(r.broker.trades_file, encoding='utf-8-sig') as f:
+                held |= {row['code'] for row in csv.DictReader(f) if row['time'].startswith(today)}
+        except (OSError, KeyError, AttributeError):
+            pass
     try:
         collect(client, default_codes(client, held))
     except Exception as ex:                         # 분봉 저장 실패가 매매 기록에 영향 주지 않게
