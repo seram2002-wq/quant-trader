@@ -94,8 +94,8 @@ def top(score, n=TOP):
     return score.where(score.rank(axis=1, ascending=False, method='first') <= n)
 
 
-def build(p):
-    """수정 가격, 트리거별 점수표, 순위 재료, 국면"""
+def build(p, only=None):
+    """수정 가격, 트리거별 점수표, 순위 재료, 국면. only: 트리거 번호 하나만 쓸 때 (주도 업종 = 6)"""
     f = (p.idx / p.close).astype('float32')
     C = p.idx.astype('float32')
     O = (p.open * f).where(p.open > 0)
@@ -149,6 +149,8 @@ def build(p):
         m = base & weak & top50 & (chg > 0) & (dd >= -0.40) & (dd <= -0.15) & (per > 0) & (pbr > 0)
         trig.append(top(0.3 * pct(chg, m) + 0.2 * pct(-dd, m) + 0.3 * pct(-per, m) + 0.2 * pct(-pbr, m)))
 
+    if only is not None:
+        trig = [trig[only] if i == only else trig[only] * np.nan for i in range(len(trig))]
     stack = np.stack([t.to_numpy(dtype='float64') for t in trig])     # 트리거 × 날짜 × 종목
     any_t = ~np.isnan(stack).all(axis=0)
     comp = np.where(any_t, np.nanmax(np.where(np.isnan(stack), -1, stack), axis=0), np.nan)
@@ -158,7 +160,7 @@ def build(p):
     rs = C / C.shift(60) - 1
     arr = lambda x: x.to_numpy(dtype='float64')                       # noqa: E731
     return dict(O=arr(O), H=arr(H), L=arr(L), C=arr(C), V=arr(V), MA20=arr(ma20), MA50=arr(ma50),
-                VMA=arr(V.rolling(20, min_periods=15).mean()), comp=comp, first=first,
+                VMA=arr(V.rolling(20, min_periods=15).mean()), comp=comp, first=first, hits=~np.isnan(stack), adr=arr(adr),
                 rs=arr(rs), ext=arr(ext), reg=reg)
 
 
@@ -178,7 +180,9 @@ def ranker(kind, d, t, cand):
     return (w[0] * d['comp'][t, cand] + w[1] * rs_p + w[2] * ext_s) / sum(w)
 
 
-def simulate(days, d, rank_kind, cap_kind):
+def simulate(days, d, rank_kind, cap_kind, stop_adr=None, allow=None):
+    """stop_adr: None이면 손절 −7% 고정, 숫자면 매수일 ADR × 그 배수 (4% ~ 20%로 자름, 41절)
+    allow: 날짜 × 종목 True/False, False인 종목은 사지 않음 (44절 거름망)"""
     O, H, L, C, V = d['O'], d['H'], d['L'], d['C'], d['V']
     cash, pos, curve, trades = 1.0, {}, [], []
 
@@ -187,7 +191,7 @@ def simulate(days, d, rank_kind, cap_kind):
         ps = pos.pop(c)
         cash += ps['units'] * px * (1 - SLIP) * (1 - FEE - TAX)
         trades.append((px * (1 - SLIP) * (1 - FEE - TAX) / (ps['ref'] * (1 + SLIP) * (1 + FEE)) - 1,
-                       t - ps['t'], why, ps['trig']))
+                       t - ps['t'], why, ps['trig'], ps['t'], c))
 
     for t in days:
         for c in [c for c in pos if np.isnan(C[t, c])]:
@@ -198,7 +202,7 @@ def simulate(days, d, rank_kind, cap_kind):
             if V[t, c] <= 0 or np.isnan(C[t, c]) or ps['t'] == t:
                 continue
             ps['last'] = C[t, c]
-            stop = ps['ref'] * (1 - STOP)
+            stop = ps['ref'] * (1 - ps['stop'])
             if O[t, c] <= stop:
                 sell(c, O[t, c], t, '손절')
                 continue
@@ -217,7 +221,7 @@ def simulate(days, d, rank_kind, cap_kind):
                 sell(c, C[t, c], t, '추세 약화')
         equity = cash + sum(ps['units'] * ps['last'] for ps in pos.values())
         cap = min(N - len(pos), CAPS[cap_kind][int(d['reg'][t])])
-        cand = np.array([c for c in np.where(~np.isnan(d['comp'][t]))[0] if c not in pos], dtype=int)
+        cand = np.array([c for c in np.where(~np.isnan(d['comp'][t]))[0] if c not in pos and (allow is None or allow[t, c])], dtype=int)
         if cap > 0 and len(cand):
             for c in cand[np.argsort(-ranker(rank_kind, d, t, cand), kind='stable')][:cap]:
                 amount = min(equity * SLOT, cash / (1 + FEE))
@@ -226,7 +230,8 @@ def simulate(days, d, rank_kind, cap_kind):
                 cash -= amount * (1 + FEE)
                 px = C[t, c]
                 pos[c] = {'t': t, 'ref': px, 'units': amount / (px * (1 + SLIP)), 'last': px, 'peak': px,
-                          'above50': not (px < d['MA50'][t, c]), 'down': 0, 'trig': int(d['first'][t, c])}
+                          'above50': not (px < d['MA50'][t, c]), 'down': 0, 'trig': int(d['first'][t, c]),
+                          'stop': STOP if stop_adr is None else float(np.clip(np.nan_to_num(stop_adr * d['adr'][t, c], nan=STOP), 0.04, 0.20))}
         curve.append(cash + sum(ps['units'] * ps['last'] for ps in pos.values()))
     return curve, trades
 
@@ -243,13 +248,13 @@ def self_check():
                  rs=np.zeros((n, 1)), ext=np.zeros((n, 1)), reg=np.full(n, reg))
         return simulate(range(n), d, 'A', 'P')[1]
     tr = toy([100, 100, 100], lo=[100, 92, 100])
-    assert [(w, held) for _, held, w, _ in tr] == [('손절', 1)], tr
+    assert [(w, held) for _, held, w, *_ in tr] == [('손절', 1)], tr
     tr = toy([100, 110, 101.5, 100])                     # 고점 110 × 0.92 × 0.995 = 100.7 → 3일째 100에서
-    assert [w for _, _, w, _ in tr] == ['트레일링'] and tr[0][1] == 3, tr
+    assert [w for _, _, w, *_ in tr] == ['트레일링'] and tr[0][1] == 3, tr
     tr = toy([100, 110, 103.5], reg=2)                   # 횡보: 110 × 0.95 × 0.995 = 103.98 → 2일째 (상승이면 안 팜)
-    assert [w for _, _, w, _ in tr] == ['트레일링'], tr
+    assert [w for _, _, w, *_ in tr] == ['트레일링'], tr
     tr = toy([100, 97, 98, 96], ma50=[105, 105, 97, 99])   # 50일선 아래 매수 → 97 위 종가(98) 뒤 96에서
-    assert [(w, held) for _, held, w, _ in tr] == [('50일선', 3)], tr
+    assert [(w, held) for _, held, w, *_ in tr] == [('50일선', 3)], tr
     assert list(regime_of(pd.Series(np.r_[np.ones(130), np.linspace(1, 1.2, 10)]))[-1:]) == [0]
 
 
@@ -277,7 +282,7 @@ def main():
                             f'\n      거래 {len(r)}건, 승률 {np.mean(r > 0):.0%}, 평균 {r.mean():+.2%}, '
                             f'평균 보유 {np.mean([x[1] for x in trades]):.1f}일, 청산 {why}')
                 if rk == 'D' and ck == 'P':                       # 측정: 트리거별 거래 성적 (후보 아님)
-                    by = pd.DataFrame(trades, columns=['ret', 'held', 'why', 'trig'])
+                    by = pd.DataFrame(trades, columns=['ret', 'held', 'why', 'trig', 'entry', 'code'])
                     g = by.groupby('trig')['ret'].agg(['count', 'mean', lambda x: (x > 0).mean()])
                     line.append('      트리거별: ' + ' / '.join(
                         f'{TRIGGERS[i]} {int(c)}건 {m:+.2%} 승 {w:.0%}' for i, (c, m, w) in g.iterrows() if i >= 0))
