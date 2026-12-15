@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 import config                                        # noqa: E402
 from trader.paper_broker import TRADE_FIELDS         # noqa: E402
 
-BOOK, SHADOW = 'paper_close_reversal_v3', 'paper_close_reversal'
+BOOK, SHADOW = 'paper_close_reversal_v3', 'mock_close_reversal'   # 12-14부터 v1 비교는 모의 v1 (가상 v1 삭제)
 BUDGET, SLOTS, EXIT = 2_400_000, 4, '151500'
 NAN = float('nan')
 

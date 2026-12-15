@@ -12,7 +12,6 @@ from unittest import mock
 from trader import disclosures
 from trader.disclosures import classify, good_news, scan
 from trader.kis_client import KISClient
-from strategies.close_reversal import CloseReversalV2
 
 FIELDS = ['rcept_no', 'rcept_dt', 'stock_code', 'report_nm', 'collected_at']
 
@@ -92,19 +91,6 @@ class Window(unittest.TestCase):
              'report_nm': '주요사항보고서(유상증자결정)', 'collected_at': '2026-12-28 14:20:00'}])
         bad, watch = scan({'333333'}, self.now)
         self.assertEqual((set(bad), watch), ({'333333'}, {}))
-
-
-class PickAlerts(unittest.TestCase):
-    def test_exclusion_alert_after_watch_log(self):
-        s = CloseReversalV2()
-        s.log, s.notify = mock.Mock(), mock.Mock()
-        cand = [('333333', {}, {'price': 97, 'open': 100}, '하락')]
-        with mock.patch('trader.disclosures.scan', return_value=({}, {'333333': ('조회공시요구', 't')})):
-            self.assertEqual(len(s.pick(cand)), 1)
-        bad = {'333333': ('자금 조달·희석', '유상증자결정', 't', '2026-12-28 14:40:00', '')}
-        with mock.patch('trader.disclosures.scan', return_value=(bad, {})):
-            self.assertEqual(s.pick(cand), [])
-        s.notify.assert_called_once()                             # 애매 기록이 먼저 있어도 제외 알림은 간다
 
 
 class MinuteBars(unittest.TestCase):

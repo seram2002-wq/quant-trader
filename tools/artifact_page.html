@@ -1,7 +1,7 @@
 <meta name="dash-one-writer">
 <meta name="dash-form" content="dashboard">
 <style>
-  /* 한 줄 개념: 사람 탭 → 날짜 → 장부 카드 → 손익 곡선 → 종목 1분봉 → v3, 그리고 주간 랭킹 탭 */
+  /* 한 줄 개념: 사람 탭 → 날짜 → 장부 카드 → 손익 곡선 → 종목 1분봉, 그리고 주간 랭킹 탭 */
   /* 화면 모드: ☀️ 라이트 / 🌙 다크 둘 중 하나로 페이지 전체를 통일 (보는 사람 테마와 상관없이 고른 모드로) */
   /* 색: 라이트는 로고색 옅은 그라데이션 틀 + 연민트, 다크는 남색 + 청록 (Color Hunt 131b2b·0b132b 팔레트). 수익 빨강·손실 파랑은 그대로 */
   .qt { --rk-bg: #EEF5F2; --rk-card: #FFFFFF; --rk-fg: #131B2B; --rk-muted: #56687A; --rk-line: #D8E5E0; --rk-soft: #E2EFEA;
@@ -75,7 +75,6 @@
   .qt .qt-stock small.qt-tag { margin-left: auto; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
   .qt-tag-trade { background: color-mix(in srgb, var(--rk-up) 13%, transparent); color: var(--rk-up) !important; }
   .qt-tag-held { background: color-mix(in srgb, #6A4FD0 14%, transparent); color: #6A4FD0 !important; }
-  .qt-tag-v3 { background: color-mix(in srgb, var(--rk-down) 13%, transparent); color: var(--rk-down) !important; }
   .qt.qt-dark .qt-tag-held { color: #A996F2 !important; }
   .qt .qt-stock:hover { background: var(--qt-pill); }
   .qt .qt-stock[aria-pressed="true"] { background: color-mix(in srgb, var(--rk-brand) 9%, transparent); font-weight: 650; }
@@ -131,7 +130,6 @@
   .qt-table td[colspan] { white-space: normal; padding: 12px 8px 16px; line-height: 1.6; max-width: 0; }
   .qt-table td[colspan] details { margin: 8px 0; }
   .qt-table td[colspan] summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
-  .qt-v3 tbody tr { cursor: pointer; }
   .qt-up { color: var(--qt-up); } .qt-down { color: var(--qt-down); }
   /* 주간 랭킹: 애플 느낌 카드. 🏁 전광판(밝은 배경 고정) ↔ 📈 트레이딩 룸(검정 고정) — 보는 사람 테마와 상관없이 이 두 세계만 씀 */
   .rk { position: relative; font-variant-numeric: tabular-nums; }
@@ -423,43 +421,15 @@
       <div class="qt-panel" id="stock-panel">
         <h2>오늘 매매한 종목</h2>
         <p class="qt-note">줄을 누르면 오른쪽에 1분봉</p>
-        <div class="qt-stocks" data-draw="stocks" data-source="trades held v3"></div>
+        <div class="qt-stocks" data-draw="stocks" data-source="trades held"></div>
       </div>
       <div class="qt-panel" id="candle-panel">
         <h2 data-draw="stock-title">—</h2>
         <p class="qt-note">1분봉. 화살표는 장부별 매수(아래)·매도(위). 빨강은 오른 봉, 파랑은 내린 봉.</p>
         <div class="qt-chart" id="candle-chart" data-draw="candles" data-source="bars trades"></div>
-        <div id="peer-box" hidden>
-          <h3>업종 동료와 비교</h3>
-          <p class="qt-note">시가 대비 %. 굵은 선이 이 종목.</p>
-          <div class="qt-legend" data-draw="peer-legend"></div>
-          <div class="qt-chart qt-small" id="peer-chart" data-draw="peers" data-source="bars v3"></div>
-        </div>
       </div>
     </div>
 
-    <div class="qt-panel mine" id="v3-panel">
-      <h2>v3 판단</h2>
-      <p class="qt-note">업종 대비 −3%p 이하면 제외. 손익은 15:15 매도 재현값. 행을 누르면 위 차트가 그 종목으로 바뀝니다.</p>
-      <div class="qt-scroll">
-        <table class="qt-table qt-v3" data-source="v3" data-row-key="person,day,code">
-          <thead><tr>
-            <th class="qt-l" data-field="name">종목</th><th class="qt-l" data-field="sector">업종</th>
-            <th data-field="first">처음 본 시각</th><th data-field="verdict">판정</th><th data-field="spread">업종 대비</th>
-            <th data-field="near_low">저점 근접</th><th data-field="exit">15:15 가격</th><th data-field="pnl">재현 손익(원)</th>
-          </tr></thead>
-          <tbody data-draw="v3-rows"></tbody>
-        </table>
-      </div>
-      <p class="qt-note" data-draw="v3-empty"></p>
-    </div>
-
-    <div class="qt-panel mine" id="effect-panel">
-      <h2>v3 누적 효과</h2>
-      <p class="qt-note">원. 필터 효과 = v3 재현 − 필터 끈 v3 재현 (둘 다 15:15 직전 종가에 판 것으로), 종목 범위 효과 = 필터 끈 v3 재현 − v1 그림자 실제.</p>
-      <div class="qt-legend"><span><i class="qt-dot qt-c0"></i>필터 효과</span><span><i class="qt-dot qt-c1"></i>종목 범위 효과</span></div>
-      <div class="qt-chart qt-small" id="effect-chart" data-draw="effect" data-source="v3_effect"></div>
-    </div>
   </section>
 
   <section class="qt-sec rk" id="ranking" hidden>
@@ -614,8 +584,8 @@
   window.qtRm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.qtEnc = (v) => String(v).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
   window.qtColor = (i) => dash.colors[i % dash.colors.length];
-  const ALL = ['lede', 'tabs', 'days', 'market', 'kpis', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles', 'peer-legend', 'peers',
-               'v3-rows', 'v3-empty', 'effect', 'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
+  const ALL = ['lede', 'tabs', 'days', 'market', 'kpis', 'cards', 'pnl-legend', 'pnl', 'stocks', 'stock-title', 'candles',
+               'weeks', 'podium', 'pit', 'bench', 'tiles', 'bubble-person', 'rank-rows', 'rank-empty',
                'inspector', 'my-book', 'my-period', 'my-stat', 'my-curve', 'my-hist', 'my-scen', 'my-summary', 'my-gpt', 'my-strat', 'my-trades'];
   window.qtRedraw = () => { window.qtSections(); ALL.forEach((n) => dash.draw(n)); };
 
@@ -627,10 +597,6 @@
     document.querySelectorAll('#tabs, #lede').forEach((e) => { e.hidden = mine; });
     document.querySelectorAll('#day, #market').forEach((e) => { e.hidden = rank || mine; });   // 내 복기는 내 것만이라 사람 탭·그날 한 사람 요약이 필요 없음
     document.querySelectorAll('#ranking').forEach((e) => { e.hidden = !rank; });
-    const hasV3 = (ok('v3') || []).some((r) => r.person === S.person);
-    document.querySelectorAll('.mine').forEach((e) => { e.hidden = rank || mine || !hasV3; });
-    const v3 = (ok('v3') || []).find((r) => r.person === S.person && r.day === S.day && r.code === S.code);
-    document.querySelectorAll('#peer-box').forEach((e) => { e.hidden = !(v3 && v3.peers); });
   };
   dash.onData(() => {
     const daily = ok('daily');
@@ -954,9 +920,6 @@
     const names = new Map(t.map((r) => [r.code, [r.name, '매매']]));
     (ok('held') || []).filter((r) => r.person === q.person && r.day === q.day && !names.has(r.code))
       .forEach((r) => names.set(r.code, [r.name, '보유']));
-    {
-      (ok('v3') || []).filter((r) => r.person === q.person && r.day === q.day && !names.has(r.code)).forEach((r) => names.set(r.code, [r.name, 'v3 후보']));
-    }
     return [...names.entries()];
   };
 
@@ -970,7 +933,7 @@
       small.textContent = tag;
       const code_ = document.createElement('em');
       code_.textContent = code;
-      small.className = 'qt-tag qt-tag-' + (tag === '매매' ? 'trade' : tag === '보유' ? 'held' : 'v3');
+      small.className = 'qt-tag qt-tag-' + (tag === '매매' ? 'trade' : 'held');
       b.append(document.createTextNode(name), code_, small);
       b.onclick = () => { q.code = code; window.qtRedraw(); };
       return b;
@@ -1033,71 +996,7 @@
       .on('pointerleave', () => tip.style('display', 'none'));
   });
 
-  const peerCodes = () => {
-    const v = (ok('v3') || []).find((r) => r.person === q.person && r.day === q.day && r.code === q.code);
-    return v && v.peers ? [q.code, ...String(v.peers).split(' ').filter(Boolean)] : [];
-  };
-  const barName = (code) => ((ok('bars') || []).find((r) => r.code === code) || {}).name || code;
 
-  dash.draw('peer-legend', (el) => {
-    window.qtLegend(el, peerCodes().map((c, i) => [barName(c) + (i ? '' : ' (이 종목)'), i ? window.qtColor(i + 1) : 'var(--color-fg)']));
-  });
-
-  dash.draw('peers', (el) => {
-    const bars = ok('bars'), codes = peerCodes();
-    if (!bars || !codes.length) { el.replaceChildren(); el.textContent = '—'; return; }
-    const series = codes.map((c, i) => {
-      const r = bars.filter((b) => b.day === q.day && b.code === c);
-      const o = r.length ? +r[0].open : 1;
-      return { name: barName(c), color: i ? window.qtColor(i + 1) : 'var(--color-fg)', width: i ? 1.5 : 2.5,
-               points: r.map((b) => [window.qtMin(b.hhmm), (+b.close / o - 1) * 100]) };
-    });
-    window.qtLines(el, series, { fmtX: window.qtHM, fmtY: (v) => window.qtPct(v), xTicks: HOURS,
-      label: `${q.code}와 업종 동료의 시가 대비 등락` });
-  });
-
-  dash.draw('v3-rows', (tb) => {
-    const v = ok('v3');
-    tb.replaceChildren();
-    if (!v) return;
-    v.filter((r) => r.person === q.person && r.day === q.day).forEach((r) => {
-      const tr = document.createElement('tr');
-      tr.dataset.key = [r.person, r.day, r.code].map(window.qtEnc).join(',');
-      const cells = [[r.name, 'qt-l'], [r.sector, 'qt-l'], [r.first], [r.verdict, r.verdict === '제외' ? 'qt-down' : 'qt-up'],
-        [r.spread === '' || r.spread == null ? '비교 불가' : window.qtPct(+r.spread * 100, 1)],
-        [(r.near_low ?? '') === '' ? '' : (+r.near_low).toFixed(2)], [(r.exit ?? '') === '' ? '' : d3.format(',.0f')(+r.exit)],
-        [(r.pnl ?? '') === '' ? '' : window.qtWon(r.pnl), window.qtSign(r.pnl)]];
-      cells.forEach(([text, cls]) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.append(td); });
-      tr.onclick = () => { q.code = r.code; window.qtRedraw(); };
-      tb.append(tr);
-    });
-  });
-
-  dash.draw('v3-empty', (el) => {
-    const v = ok('v3');
-    el.textContent = v && !v.some((r) => r.person === q.person && r.day === q.day) ? '이날은 v3 판단 기록이 없습니다.' : '';
-  });
-
-  dash.draw('effect', (el) => {
-    const e = ok('v3_effect');
-    if (!e || !e.length) { el.replaceChildren(); el.textContent = '—'; return; }
-    const rows = e.filter((r) => r.person === q.person).sort((a, b) => (a.day < b.day ? -1 : 1));
-    if (!rows.length) { el.replaceChildren(); el.textContent = '—'; return; }
-    let f = 0, g = 0;
-    const xs = rows.map((r) => +d3.utcParse('%Y%m%d')(r.day));
-    const series = [
-      { name: '필터 효과', color: window.qtColor(0), points: rows.map((r, i) => [xs[i], (f += +r.filter_effect || 0)]) },
-      { name: '종목 범위 효과', color: window.qtColor(1), points: rows.map((r, i) => [xs[i], (g += +r.range_effect || 0)]) },
-    ];
-    window.qtLines(el, series, { fmtX: (v) => d3.utcFormat('%m-%d')(new Date(v)), fmtY: (v) => window.qtWon(v), xTicks: xs,
-      label: 'v3 필터 효과와 종목 범위 효과의 날짜별 누적(원)' });
-  });
-
-  // 범례 점 색 (HTML에 적은 효과 범례)
-  dash.onData(() => {
-    document.querySelectorAll('.qt-c0').forEach((e) => { e.style.background = window.qtColor(0); });
-    document.querySelectorAll('.qt-c1').forEach((e) => { e.style.background = window.qtColor(1); });
-  });
 </script>
 
 <script>

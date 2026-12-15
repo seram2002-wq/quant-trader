@@ -46,7 +46,7 @@ def minute(client, code, day, until):
     path = HIST / day / f'{code}_{until}.csv'
     if path.exists():
         return pd.read_csv(path, dtype={'time': str})
-    rows = []
+    rows, got = [], False
     for attempt in range(3):
         try:
             d = client._get('/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice', 'FHKST03010230',
@@ -55,10 +55,13 @@ def minute(client, code, day, until):
             rows = [{'time': r['stck_cntg_hour'], 'open': float(r['stck_oprc']), 'high': float(r['stck_hgpr']),
                      'low': float(r['stck_lwpr']), 'close': float(r['stck_prpr']), 'volume': float(r['cntg_vol'])}
                     for r in d.get('output2', []) or [] if r.get('stck_bsop_date') == day and r.get('stck_cntg_hour')]
+            got = True
             break
         except (KISError, OSError) as ex:
             print(f'다시 시도 {day} {code} {until}: {ex}', flush=True)
             time.sleep(2)
+    if not got:                                     # 세 번 다 실패(네트워크 등): 빈 파일로 남기면 '자료 없음'으로 굳어 버림
+        raise RuntimeError(f'1분봉 받기 실패 {day} {code} {until}')
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, 'w', newline='', encoding='utf-8') as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)

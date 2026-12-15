@@ -7,9 +7,8 @@
     pnl.csv       장부별 하루 손익 곡선 (자금 대비 %, 1분 단위)
     index.csv     KODEX 200 시가 대비 % (1분 단위)
     trades.csv    매매
-    bars.csv      그날 매매한 종목과 v3 후보·업종 동료의 1분봉
+    bars.csv      그날 매매·보유한 종목의 1분봉
     held.csv      그날 시작할 때 들고 있던 종목 (매매 없는 날도 차트를 보게)
-    v3.csv        v3 판단 (v3를 돌리는 사람만), v3_effect.csv 사람·날짜별 필터·종목 범위 효과
     ranking.csv   주간 랭킹 (모의 장부만), ranking_curve.csv 그 주 누적 수익률, benchmark.csv 같은 주 KODEX 200 수익률
     equity_daily.csv  모의 장부 날짜별 장 마감 총자산 (화면이 월요일 시작 자산 대비로 그림)
     whatif.csv    끝난 거래마다 '만약에' 수익률 (tools/whatif.py). 서버는 로그인한 본인 것만 보여 줌 ('내 복기')
@@ -70,7 +69,7 @@ def run(log=print):
     except Exception as ex:                          # 분봉을 못 받아도 자료는 만든다 (그 종목은 매입가로)
         log(f'팀원 종목 분봉 받기 실패 : {ex}')
     OUT.mkdir(parents=True, exist_ok=True)
-    daily, pnl, index, trades, bars, v3, effect, held = [], [], [], [], [], [], [], []
+    daily, pnl, index, trades, bars, held = [], [], [], [], [], []
     persons = [d.ME] + [p for p in d.people() if p != d.ME]
     index_days, bar_keys = set(), set()
     for person in persons:
@@ -92,12 +91,6 @@ def run(log=print):
             names = dict(x['stocks'], **x.get('names', {}))
             codes = {t['code'] for t in x['trades']} | set(x['held'])
             held += [{'person': person, 'day': day, 'code': c, 'name': n} for c, n in x['held'].items()]
-            for r in x['v3']:
-                codes |= {r['code'], *str(r.get('peers') or '').split()}
-                v3.append({'person': person, 'day': day, 'code': r['code'], 'name': r['name'], 'sector': r['sector'],
-                           'first': r['first'], 'verdict': '제외' if r['excluded'] else '통과',
-                           'spread': r['spread'], 'near_low': r['near_low'], 'exit': r['exit'], 'pnl': r['pnl'],
-                           'peers': r.get('peers') or ''})
             for code in sorted(codes - {''}):           # 순서를 고정해야 내용이 같으면 파일도 같음
                 if (day, code) in bar_keys:
                     continue
@@ -108,9 +101,6 @@ def run(log=print):
                 bars += [{'day': day, 'code': code, 'name': names.get(code, code), 'hhmm': m,
                           'open': o, 'high': h, 'low': lo, 'close': c}
                          for m, o, h, lo, c in b[['hhmm', 'open', 'high', 'low', 'close']].values.tolist()]
-            if x['report'] and person not in {e['person'] for e in effect}:
-                effect += [{'person': person, 'day': r['day'], 'filter_effect': r['filter_effect'], 'range_effect': r['range_effect']}
-                          for r in x['report']]
     rank, curve = [], []
     weeks = d.ranking()['weeks']
     for w in weeks:
@@ -139,9 +129,6 @@ def run(log=print):
         'trades.csv': write('trades.csv', ['person', 'day', 'book', 'side', 'code', 'name', 'hhmm', 'qty', 'price',
                                            'profit'], trades),
         'bars.csv': write('bars.csv', ['day', 'code', 'name', 'hhmm', 'open', 'high', 'low', 'close'], bars),
-        'v3.csv': write('v3.csv', ['person', 'day', 'code', 'name', 'sector', 'first', 'verdict', 'spread', 'near_low', 'exit',
-                                   'pnl', 'peers'], v3),
-        'v3_effect.csv': write('v3_effect.csv', ['person', 'day', 'filter_effect', 'range_effect'], effect),
         'held.csv': write('held.csv', ['person', 'day', 'code', 'name'], held),
         'ranking.csv': write('ranking.csv', ['week', 'rank', 'person', 'book', 'ret', 'pnl', 'sells', 'win', 'worst'],
                              rank),

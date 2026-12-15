@@ -397,14 +397,14 @@ class DartCheck:
     전략 실행 전에 한 번 돌아서, 같은 바퀴의 모든 전략이 같은 공시 목록으로 판단한다.
     """
     EVERY = 600                                     # 초
-    FAST = 60                                       # 장 마감 반전 v2 매수 시간(평소 14:30 ~ 15:00)에는 1분마다
+    FAST = 60                                       # 장 마감 반전 매수 시간(평소 14:30 ~ 15:00)에는 1분마다
 
     def __init__(self):
         self.last = 0.0
 
     def run(self, recent=False):
-        from strategies.close_reversal import CloseReversalV2
-        lo, hi = (market.at(x) for x in CloseReversalV2.buy_window)
+        from strategies.close_reversal import CloseReversal
+        lo, hi = (market.at(x) for x in CloseReversal.buy_window)
         every = self.FAST if lo <= hhmm(datetime.now()) < hi else self.EVERY
         if not recent and time.time() - self.last < every:
             return
@@ -503,11 +503,6 @@ def collect_minute_after_close(client, runners):
         collect_dart()
     except Exception as ex:
         print('DART 공시 저장 실패 :', ex)
-    try:                                            # 장 마감 반전 v3 사후 분석 (오늘 분봉이 있어야 함)
-        from tools import v3_report
-        v3_report.run()
-    except Exception as ex:
-        print('v3 사후 분석 실패 :', ex)
     try:                                            # 새 달이면 지난달 말 기준 대장주 바구니
         from trader import basket
         basket.ensure()

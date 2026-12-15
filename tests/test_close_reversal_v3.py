@@ -1,9 +1,8 @@
-"""장 마감 반전 v3: 대장주 바구니 규칙, 업종 괴리율 판단과 기록, 사후 분석의 필터 끈 v3
+"""대장주 바구니 규칙과 v3 사후 분석 도구 (v3 전략은 2026-12-14 삭제)
 
     python -m unittest tests.test_close_reversal_v3
 """
 import tempfile
-import time
 import unittest
 from datetime import date
 from pathlib import Path
@@ -11,7 +10,6 @@ from unittest import mock
 
 import pandas as pd
 
-from strategies import close_reversal as cr
 from tools import v3_report
 from trader import basket
 
@@ -60,59 +58,6 @@ class Select(unittest.TestCase):
     def test_effective_from_skips_weekend_and_holiday(self):
         self.assertEqual(basket.trading_day_after(date(2026, 10, 30), 2), date(2026, 11, 3))
         self.assertEqual(basket.trading_day_after(date(2026, 12, 24), 2), date(2026, 12, 29))   # 12/25 휴장
-
-
-def quote(code, price, open_, rate, high=None, low=None):
-    return {'code': code, 'price': price, 'open': open_, 'rate': rate,
-            'high': high if high is not None else open_, 'low': low if low is not None else price}
-
-
-class V3Pick(unittest.TestCase):
-    def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self.patch = mock.patch.object(cr, 'DATA', self.tmp)
-        self.patch.start()
-        s = cr.CloseReversalV3()
-        s.log = lambda *_: None
-        s.sector = {'A': '반도체', 'B': '반도체', 'C': '반도체', 'X': '건설'}
-        s.names = {c: c for c in s.sector}
-        s.etf = {'A': 'SOXX', 'B': 'SOXX', 'C': 'SOXX', 'X': ''}
-        s.us = {'SOXX': -0.03, 'SPY': -0.01, 'QQQ': -0.02}
-        self.s = s
-
-    def tearDown(self):
-        self.patch.stop()
-
-    def test_spread_filter_and_log(self):
-        s = self.s
-        qs = [quote('A', 9000, 10000, -12.0), quote('B', 9700, 10000, -4.0), quote('C', 9900, 10000, -3.0),
-              quote('X', 9000, 9000, -5.0, high=9000, low=9000)]               # X: 고가 = 저가, 업종 동료 없음
-        cands = [(q['code'], {}, q, 'r') for q in qs if s.should_buy({}, q)]
-        kept = [c[0] for c in s.pick(cands)]
-        # 후보는 A(-10%), B(-3%). C(-1%), X(0%)는 하락 조건에 안 걸리지만 동료 시세로는 쓰인다
-        # A: R -12%, 동료(B,C) 평균 -3.5% → 괴리 -8.5%p 제외. B: -4% - 동료(A,C) 평균 -7.5% = +3.5%p 통과
-        self.assertEqual(kept, ['B'])
-        d = pd.read_csv(next((self.tmp / s.book / 'decisions').glob('*.csv')), dtype={'code': str})
-        a = d.set_index('code').loc['A']
-        self.assertEqual((a['passed'], round(a['spread'], 3), a['peers']), (0, -0.085, 'B C'))
-        self.assertEqual(a['us_rescue'], 1)                                  # SOXX -3%, 동료 평균 -3.5% → 기록만
-
-    def test_no_peer_and_flat_bar(self):
-        s = self.s
-        q = quote('X', 9500, 10000, -5.0, high=9500, low=9500)
-        kept = s.pick([('X', {}, q, 'r')])
-        self.assertEqual(len(kept), 1)
-        self.assertIn('업종 비교 불가', kept[0][3])
-        d = pd.read_csv(next((self.tmp / s.book / 'decisions').glob('*.csv')))
-        self.assertEqual(d.loc[0, 'near_low'], 0.0)                         # 고가 = 저가 → 0
-        self.assertEqual(d.loc[0, 'passed'], 1)
-
-    def test_stale_peer_ignored(self):
-        s = self.s
-        s.seen['B'] = (time.time() - 1000, quote('B', 9000, 10000, -10.0))   # 오래된 시세는 안 씀
-        q = quote('A', 9000, 10000, -12.0)
-        kept = s.pick([('A', {}, q, 'r')])
-        self.assertEqual(len(kept), 1)                                       # 동료 없음 → 통과
 
 
 class Report(unittest.TestCase):

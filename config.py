@@ -30,19 +30,9 @@ STRATEGIES = [
     {'strategy': 'overnight_etf.OvernightEtfV2', 'account': 'mock',
      'capital': 10_000_000, 'budget': 0.95, 'max_positions': 1,
      'channel': 'MOCK_SLACK_CHANNEL'},
-    # 그림자: 위와 같은 로직을 가상 장부에서
-    {'strategy': 'close_reversal.CloseReversal', 'account': 'paper',
-     'capital': 10_000_000, 'budget': 0.24, 'max_positions': 4,
-     'channel': 'PAPER_SLACK_CHANNEL'},
-    # 실험: 장 마감 반전 v2 = v1 + 악재 공시 필터. 장부 이름을 따로 줘서 그림자(v1)와 나란히
-    {'strategy': 'close_reversal.CloseReversalV2', 'account': 'paper', 'book': 'paper_close_reversal_v2',
-     'capital': 10_000_000, 'budget': 0.24, 'max_positions': 4,
-     'channel': 'PAPER_SLACK_CHANNEL'},
-    # 실험: 장 마감 반전 v3 = 업종별 대장주 바구니 + 업종 괴리율 필터 (2026-11-25 시작, 3개월·거른 사례 20건 뒤 판정)
-    # order 1: 바구니 36종목 시세 조회가 모의투자 판단을 늦추지 않게 모의투자 다음에 돈다
-    {'strategy': 'close_reversal.CloseReversalV3', 'account': 'paper', 'book': 'paper_close_reversal_v3',
-     'capital': 10_000_000, 'budget': 0.24, 'max_positions': 4,
-     'channel': 'PAPER_SLACK_CHANNEL', 'order': 1},
+    # 2026-12-14 삭제: 가상 장 마감 반전 v1(모의 v1과 중복)·v2(악재 공시 필터가 4주 동안 한 번도 안 걸림)·
+    # v3(대장주 바구니 + 업종 괴리 필터: 같은 날 비교에서 v1과 거래당 수익 같고 거래가 많아 더 잃음, 필터 효과 ≈ 0).
+    # 장부는 data/archive/로 옮김
     # 실험: 밤사이 보유 (15:18 KODEX 200 매수, 다음 날 09:00 매도). 2026-11-20부터 2 ~ 3주만 참고로.
     # 슬리피지 0 = 장 마감·장 시작 동시호가 체결을 흉내 (왕복 비용 = 수수료 0.015% × 2)
     {'strategy': 'overnight_etf.OvernightEtf', 'account': 'paper',
