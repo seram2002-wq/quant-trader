@@ -23,26 +23,8 @@ from research.data import load_panel
 from research.engine import backtest, equal_weight, stats_of
 from research.evaluate import GRID, SEARCH, VALID, passes
 from research.examples.monthly_lgbm import features, score_of
+from research.timing import COST, exposure, overlay  # noqa: F401  (37절 도우미, research/timing.py로 옮김)
 
-COST = 0.0033
-
-
-def exposure(kospi):
-    return pd.Series(np.where(kospi < kospi.rolling(120).mean(), 0.5, 1.0), index=kospi.index).shift(1).fillna(1.0)
-
-
-def overlay(eq, w):
-    r = eq.pct_change().fillna(0)
-    w = w.reindex(eq.index)
-    out = (1 + w * r - w.diff().abs().fillna(0) * COST).cumprod()
-    return out * eq.iloc[0]
-
-
-def self_check():
-    eq = pd.Series([100, 110, 99, 99.0])
-    w = pd.Series([1, 1, 0.5, 0.5])
-    o = overlay(eq, w)
-    assert abs(o.iloc[1] - 110) < 1e-9 and abs(o.iloc[2] / o.iloc[1] - (1 - 0.05 - 0.5 * COST)) < 1e-9, o.tolist()
 
 
 def part1(p, score):
@@ -104,7 +86,7 @@ def part2(p, score, f):
 
 
 def main():
-    self_check()
+    pass  # 도우미 확인은 research/timing.py 불러올 때 돎
     p = load_panel('2010-01-01', VALID[1])
     if len(sys.argv) > 1:
         score = pd.read_pickle(sys.argv[1])

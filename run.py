@@ -516,6 +516,11 @@ def collect_minute_after_close(client, runners):
         basket.ensure()
     except Exception as ex:
         print('대장주 바구니 만들기 실패 :', ex)
+    try:                                            # 새 달이면 모멘텀 MAX 순위표 (달의 첫 거래일 장 마감 뒤)
+        from strategies import momentum_max
+        momentum_max.ensure()
+    except Exception as ex:
+        print('모멘텀 MAX 순위표 만들기 실패 :', ex)
     try:                                            # 팀 공유 폴더로 장부 내보내기 (.env에 TEAM_DIR 있을 때만)
         from tools import team_export
         team_export.run()

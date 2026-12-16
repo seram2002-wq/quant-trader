@@ -52,6 +52,11 @@ STRATEGIES = [
     {'strategy': 'surge.SurgeReentry', 'account': 'paper', 'book': 'paper_surge_v3',
      'capital': 10_000_000, 'budget': 0.10, 'max_positions': 10,
      'channel': 'PAPER_SLACK_CHANNEL', 'order': 2},
+    # 관찰: 모멘텀 + 저변동성 + 복권 종목 빼기 (월 1회, 20종목, 15:05 교체). 12-16 시작
+    # 봉인 구간 점검(docs 60절) 탈락이지만 관찰용으로 올림. 순위표는 run.py 장 마감 처리에서 달마다
+    {'strategy': 'momentum_max.MomentumMax', 'account': 'paper', 'book': 'paper_momentum_max',
+     'capital': 10_000_000, 'budget': 0.0475, 'max_positions': 20,
+     'channel': 'PAPER_SLACK_CHANNEL', 'order': 1},
     # 실험: 멀티팩터 (15:05 종목 교체, 다음 날까지 보유)
     # 2026-11-18 백테스트에서 기준(연 10%)을 못 넘어 보류
     # {'strategy': 'multi_factor.MultiFactor', 'account': 'paper',
