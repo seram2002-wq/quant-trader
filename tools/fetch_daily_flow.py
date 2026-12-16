@@ -1,6 +1,6 @@
 """종목별 일별 외국인 순매수 받기 (한국거래소, 연구용) — 2026-12-15
 
-    python tools/fetch_daily_flow.py [시작 연도 (기본 2016)] [끝 연도 (기본 2024)]
+    python tools/fetch_daily_flow.py [시작 연도 (기본 2016)] [끝 연도 (기본 2024)] [투자자 (기본 외국인, 예: 기관합계)]
 
 하루 한 번 요청하면 그날 전 종목이 온다 (pykrx get_market_net_purchases_of_equities, 하루 ≈ 0.7초).
 달마다 data/research/flow_daily/YYYYMM_외국인.parquet 하나 (date, ticker, 매도·매수·순매수 거래량·거래대금).
@@ -31,10 +31,10 @@ def trading_days(y0, y1):
     return sorted(pd.to_datetime(days))
 
 
-def fetch_day(stock, day):
+def fetch_day(stock, day, investor=INVESTOR):
     for attempt in range(3):
         try:
-            df = stock.get_market_net_purchases_of_equities(day, day, 'ALL', INVESTOR)
+            df = stock.get_market_net_purchases_of_equities(day, day, 'ALL', investor)
             if df is not None and not df.empty:
                 df = df.drop(columns=['종목명'], errors='ignore')
                 df.index.name = 'ticker'
@@ -51,6 +51,7 @@ def fetch_day(stock, day):
 def main():
     y0 = int(sys.argv[1]) if len(sys.argv) > 1 else 2016
     y1 = int(sys.argv[2]) if len(sys.argv) > 2 else 2024
+    investor = sys.argv[3] if len(sys.argv) > 3 else INVESTOR    # 예: 기관합계
     from pykrx import stock
     from pykrx.website.comm import auth
     if auth.get_auth_session() is None:
@@ -60,12 +61,12 @@ def main():
     months = days.groupby(days.dt.strftime('%Y%m'))
     started = time.time()
     for n, (m, ds) in enumerate(months, 1):
-        path = OUT / f'{m}_{INVESTOR}.parquet'
+        path = OUT / f'{m}_{investor}.parquet'
         if path.exists():
             continue
         parts, missing = [], []
         for d in ds:
-            df = fetch_day(stock, d.strftime('%Y%m%d'))
+            df = fetch_day(stock, d.strftime('%Y%m%d'), investor)
             (parts.append(df) if df is not None else missing.append(d.strftime('%Y%m%d')))
             time.sleep(0.3)
         if missing:                              # 빠진 날이 있으면 저장하지 않음 → 다음 실행 때 그 달을 다시
