@@ -6,7 +6,7 @@
 FRESH초보다 오래됐으면 다시 만든다 (장 마감 뒤에는 팀원 종목 분봉을 받느라 한국투자 API를 조금 부름).
 탭: 나(이 PC의 data/), 팀원(.env의 TEAM_DIR 공유 폴더, tools/team_export.py가 내보낸 것), 주간 랭킹(모의 장부만)
 손익은 장부 기록 기준: 실현 손익 + 들고 있는 종목의 (그 분 종가 × 수량 - 매수 금액).
-전날부터 들고 온 종목은 매입가 기준이라 밤사이 움직임도 들어간다 (슬랙 잔고판의 '오늘'과 같은 기준).
+전날부터 들고 온 종목은 어제 종가 기준 (그날 하루 손익만, 12-16부터). 어제 분봉이 없으면 매입가 기준.
 """
 import importlib
 import json
@@ -87,9 +87,23 @@ def held_at_open(t, day):
     return held
 
 
-def day_pnl(t, day, closes):
-    """[(hhmm, 손익 원)] 분마다. t: 장부 매매 기록, closes: {code: Series(hhmm → 종가)}"""
-    held = {c: v[:2] for c, v in held_at_open(t, day).items()}
+def prev_close(code, day, root=DATA):
+    """day 전 가장 최근 저장된 분봉의 마지막 종가. 없으면 None"""
+    for d in sorted({p.name for r in (root, DATA) for p in (r / 'minute').glob('2*') if p.name < day}, reverse=True)[:10]:
+        b = bars(d, code, root)
+        if b is not None and len(b):
+            return float(b['close'].iloc[-1])
+    return None
+
+
+def day_pnl(t, day, closes, base=None):
+    """[(hhmm, 손익 원)] 분마다. t: 장부 매매 기록, closes: {code: Series(hhmm → 종가)}
+    base: {code: 어제 종가} 전날부터 들고 온 종목은 이 값 기준 (없는 종목은 매입가 기준)"""
+    held, shift = {}, {}
+    for c, (qty, cost, _) in held_at_open(t, day).items():
+        b = (base or {}).get(c)
+        held[c] = (qty, qty * b if b else cost)
+        shift[c] = cost - held[c][1]                    # 매도 손익(매입가 기준)을 어제 종가 기준으로 바꿀 몫
     today = t[t['day'] == day]
     minutes = sorted({m for c in closes.values() for m in c.index}) or sorted(set(today['hhmm']))  # 분봉 없는 날은 매매 시각만
     out, realized, i, rows = [], 0.0, 0, list(today.itertuples())
@@ -100,7 +114,7 @@ def day_pnl(t, day, closes):
                 held[r.code] = (r.qty, r.amount + r.fee)
             else:
                 held.pop(r.code, None)
-                realized += float(r.profit)
+                realized += float(r.profit) + shift.pop(r.code, 0.0)
             i += 1
         value = 0.0
         for code, (qty, cost) in held.items():
@@ -122,7 +136,8 @@ def day_data(day, person=''):
         if b is not None:
             closes[c] = b.set_index('hhmm')['close']
     for b, label, cap, t in logs:
-        curve = day_pnl(t, day, closes)
+        base = {c: prev_close(c, day, root) for c in held_at_open(t, day)}
+        curve = day_pnl(t, day, closes, base)
         out['books'].append({'label': label, 'curve': [(m, v / cap * 100) for m, v in curve],
                              'pnl': curve[-1][1] if curve else 0})
         for r in t[t['day'] == day].itertuples():

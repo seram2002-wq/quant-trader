@@ -25,6 +25,15 @@ class DayPnl(unittest.TestCase):
         self.assertEqual(day_pnl(t, '20261125', closes),
                          [('0859', 50), ('0900', 100), ('0901', 100), ('0902', 160)])
 
+    def test_carried_from_yesterday_close(self):
+        t = pd.DataFrame([
+            row('20261124', '1518', 'BUY', 'E', 10, 1000, 0),                 # 어제 100원에 삼, 어제 종가 104
+            row('20261125', '0900', 'SELL', 'E', 10, 1100, 0, 100),           # 매입가 기준 +100 → 어제 종가 기준 +60
+            row('20261125', '0901', 'BUY', 'A', 2, 200, 0),
+        ])
+        closes = {'E': pd.Series({'0859': 105}), 'A': pd.Series({'0900': 100, '0901': 100, '0902': 130})}
+        self.assertEqual(day_pnl(t, '20261125', closes, {'E': 104}),
+                         [('0859', 10), ('0900', 60), ('0901', 60), ('0902', 120)])
 
     def test_held_at_open(self):
         from tools.dashboard import held_at_open

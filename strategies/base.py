@@ -19,6 +19,8 @@ class Strategy:
     hold_overnight = False      # True면 15:15 일괄 매도를 하지 않고 다음 날까지 보유
     exit_time = None            # 이 전략의 장 마감 정리 시각 (None이면 config.EXIT_TIME)
     morning_exit = None         # 정하면 전날 산 종목을 다음 날 이 시각에 모두 판다 (0 = 개장 직후)
+    quiet = False               # True면 시작·판단 보고·마감 정리는 슬랙 대신 로그에만 (매수·매도·오류는 그대로 슬랙)
+    report_move = 0             # 매시 잔고 알림: 마지막 알림보다 총자산이 자본의 이 비율 이상 움직였을 때만 (0 = 매시, None = 안 보냄)
     universe_key = None         # 같은 값을 가진 전략끼리 감시 종목 목록을 같이 쓴다 (None이면 클래스 이름)
     log = staticmethod(print)   # 실행기가 화면·로그 파일로 바꿔 끼운다
     notify = staticmethod(print)  # 실행기가 슬랙 알림으로 바꿔 끼운다

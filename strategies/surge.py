@@ -110,6 +110,8 @@ class Surge(Strategy):
     rebalance_time = -30        # 평소 15:00, 하루 한 번 targets()로 고름 (보유 종목은 계속 들고 감)
     intraday_exit = True
     hold_overnight = True
+    quiet = True                # 슬랙은 매수·매도·오류, 잔고는 크게 움직일 때만
+    report_move = 0.02          # 자본의 2% (1,000만 원이면 20만 원)
 
     def __init__(self):
         self.metrics = {}

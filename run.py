@@ -82,6 +82,7 @@ class Runner:
         self.prices = {}
         self.budget = 0
         self.reported_hour = None
+        self.reported_equity = None  # 마지막으로 슬랙에 보낸 총자산 (report_move 비교용)
         self.done = False
         self.last_error = ''
         self.picks = []
@@ -105,7 +106,7 @@ class Runner:
         if (open_, close) != config.MARKET_HOURS:
             plan += f' (오늘 장 시간 {fmt(open_)}~{fmt(close)})'
         self.note.log('슬랙 알림 : ' + self.note.status())
-        self.note.send(f'시작 : {plan}\n'
+        self.say(f'시작 : {plan}\n'
                        f'자금 {self.spec["capital"]:,}원 (현재 {equity:,.0f}원), '
                        f'종목당 {self.budget:,}원, 최대 {self.spec["max_positions"]}종목, '
                        f'보유 {len(self.broker.positions)}종목')
@@ -218,7 +219,22 @@ class Runner:
             self.reported_hour = now.hour
             for code in self.broker.positions:
                 self.prices[code] = self.quotes.get(code)['price']
+            self.report_hourly()
+
+    def say(self, message):
+        """조용한 전략(quiet)은 로그에만, 아니면 슬랙까지"""
+        (self.note.log if self.strategy.quiet else self.note.send)(message)
+
+    def report_hourly(self):
+        move = self.strategy.report_move
+        eq = self.broker.equity(self.prices)
+        if self.reported_equity is None:
+            self.reported_equity = self.broker.state['today'].get('start_equity', eq)
+        if move is not None and abs(eq - self.reported_equity) >= move * self.spec['capital']:
+            self.reported_equity = eq
             self.note.send(self.broker.summary(self.prices))
+        else:
+            self.note.log(self.broker.summary(self.prices))
 
     def sell(self, code, price, reason):
         name = self.broker.positions[code].get('name', code)
@@ -270,7 +286,7 @@ class Runner:
                 self.note.send(f'매수 : {x["name"]}({x["code"]}) {qty:,}주, '
                                f'체결가 {p["avg_price"]:,.0f}원 - {x["reason"]}')
         self.broker.set_flag_today('rebalanced')
-        self.note.send(report)
+        self.say(report)
 
     def close_day(self):
         """일괄 매도. 다 팔리면 정리 알림 후 done (다음 날까지 보유하는 전략은 팔지 않음)"""
@@ -279,7 +295,7 @@ class Runner:
                 self.done = True
                 for code in self.broker.positions:
                     self.prices[code] = self.quotes.get(code)['price']
-                self.note.send('장 마감 정리 (다음 날까지 보유)\n' + self.broker.summary(self.prices))
+                self.say('장 마감 정리 (다음 날까지 보유)\n' + self.broker.summary(self.prices))
             return
         for code in list(self.broker.positions):
             quote = self.quotes.get(code)
@@ -287,7 +303,7 @@ class Runner:
             self.sell(code, quote['price'], f'{fmt(market.at(config.EXIT_TIME))} 일괄 매도')
         if not self.broker.positions and not self.done:
             self.done = True
-            self.note.send('장 마감 정리\n' + self.broker.summary(self.prices))
+            self.say('장 마감 정리\n' + self.broker.summary(self.prices))
 
     def check(self):
         """지금 시점의 판단만 출력"""

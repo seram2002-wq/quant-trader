@@ -97,6 +97,8 @@ class MomentumMax(Strategy):
     intraday_exit = False
     rebalance_time = -25        # 평소 15:05
     hold_overnight = True
+    quiet = True                # 한 달에 한 번 바뀌는 전략이라 슬랙은 매수·매도만
+    report_move = None
 
     def targets(self, client, holdings, max_positions):
         if not PICKS.exists():
