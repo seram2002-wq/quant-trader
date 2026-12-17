@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "personal",
+      "runtimeExecutable": "C:\\workspaces\\quant\\quant-trader\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "tools.personal"],
+      "port": 8643
+    }
+  ]
+}
