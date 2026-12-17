@@ -59,5 +59,16 @@ class Ask(unittest.TestCase):
             self.assertEqual(post.call_count, 3)                          # 3번 묻고 포기
         self.assertEqual(gpt.calls_today('t2', log_dir=tmp), 1)          # 다시 묻기는 상한에 한 번만
 
+    def test_timeout_is_logged(self):
+        tmp = Path(tempfile.mkdtemp())
+        slow = gpt.requests.exceptions.ReadTimeout('Read timed out. (read timeout=90)')
+        with mock.patch.dict('os.environ', {'OPENAI_API_KEY': 'k'}), \
+                mock.patch.object(gpt.requests, 'post', side_effect=slow) as post:
+            with self.assertRaisesRegex(gpt.GPTError, '연결 오류: Read timed out'):
+                gpt.ask('s', 'u', {}, 'n', tag='t', limit=5, log_dir=tmp)
+            self.assertEqual(post.call_count, 1)                          # 시간 초과는 다시 묻지 않음
+        rec = json.loads(next(tmp.glob('*.jsonl')).read_text(encoding='utf-8'))
+        self.assertIn('Read timed out', rec['error'])
+
 if __name__ == '__main__':
     unittest.main()

@@ -41,7 +41,7 @@ MIX = {0: (0.20, 0.30, 0.15), 1: (0.25, 0.20, 0.20), 2: (0.20, 0.15, 0.30),
        3: (0.15, 0.15, 0.35), 4: (0.15, 0.15, 0.35)}
 MIN_SCORE = [4, 4, 5, 5, 6]
 GPT_LIMIT = 12                  # 급등주 v2·v3 합쳐 하루 (같은 후보는 한 번만 물음)
-GPT_TIMEOUT, GPT_DEADLINE = 45, 150     # 한 번 / 전체 최대 초
+GPT_TIMEOUT, GPT_DEADLINE = 90, 240     # 한 번 / 전체 최대 초 (gemini-3.8-flash가 성공해도 33 ~ 42초라 45초면 자주 넘김, 12-17)
 INDEX = '069500'                                # KODEX 200 (코스피 대신)
 SHARED = {'day': None, 'hist': {}, 'regime': None, 'leaders': set(), 'value_rank': {}, 'sector': None, 'names': {},
           'scan': None, 'answers': {}}
