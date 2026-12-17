@@ -107,7 +107,8 @@ def gpt_calls(day, root=DATA):
                     'name': r['extra'].get('name', ''), 'regime': r['extra'].get('regime', ''),
                     'enter': a.get('enter'), 'score': a.get('score'), 'rationale': a.get('rationale', ''),
                     'risks': a.get('risks', ''), 'valuation': a.get('valuation', ''),
-                    'sector_view': a.get('sector_view', ''), 'error': r.get('error')})
+                    'sector_view': a.get('sector_view', ''), 'error': r.get('error'),
+                    'check': r['extra'].get('version') == '사후 확인'})   # 장 마감 뒤 확인용 (매매에 안 씀)
     return out
 
 

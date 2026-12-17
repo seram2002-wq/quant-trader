@@ -28,7 +28,7 @@ select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--lin
 .tag.hot{background:var(--up);color:#fff}
 .big{font-size:22px;font-weight:600;margin:4px 0 2px;font-variant-numeric:tabular-nums}
 .up{color:var(--up)}.down{color:var(--down)}
-.desc{font-size:12px;color:var(--sub);margin-top:8px}
+.desc{font-size:12px;color:var(--sub);margin-top:8px;overflow-wrap:anywhere}
 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 table{border-collapse:collapse;width:100%;min-width:640px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -395,18 +395,20 @@ async function loadDay(day) {
       <td class="n ${cls(t.profit)}">${t.profit == null ? '' : won(t.profit)}</td><td>${esc(t.reason)}</td></tr>`),
     '이날 매매 없음');
 
-  const ok = d.gpt.filter(g => !g.error && g.enter), no = d.gpt.filter(g => !g.error && !g.enter), err = d.gpt.filter(g => g.error);
-  $('ai-kpis').innerHTML = kpi('GPT 판단', d.gpt.length + '건', dd(d.day)) + kpi('진입', ok.length + '건', '최소 점수도 넘어야 매수')
+  const asked = d.gpt.filter(g => !g.check);   // 장 마감 뒤 확인용은 숫자에서 뺌 (카드는 보임)
+  const ok = asked.filter(g => !g.error && g.enter), no = asked.filter(g => !g.error && !g.enter), err = asked.filter(g => g.error);
+  $('ai-kpis').innerHTML = kpi('GPT 판단', asked.length + '건', dd(d.day) + (asked.length < d.gpt.length ? ` · 확인용 ${d.gpt.length - asked.length}건 제외` : '')) + kpi('진입', ok.length + '건', '최소 점수도 넘어야 매수')
     + kpi('미진입', no.length + '건') + kpi('실패', err.length + '건', '상한·시간 초과 포함');
   $('gpt').innerHTML = d.gpt.length ? `<div class="grid">${d.gpt.map(gptCard).join('')}</div>` : '<div class="wrap"><div class="empty">이날 GPT 판단 없음</div></div>';
 }
 
+const errText = e => /timed out/i.test(e) ? '시간 초과 (답이 오지 않음)' : /\b429\b/.test(e) ? '무료 한도 초과 (429)' : e.slice(0, 160);
 const gptCard = g => `
   <div class="card">
     <h3><span>${esc(g.name)} <span class="sub">${esc(g.code)}</span></span>
-      <span class="tag ${g.enter ? 'hot' : ''}">${g.error ? '실패' : `${g.enter ? '진입' : '미진입'} ${g.score ?? ''}점`}</span></h3>
+      <span>${g.check ? '<span class="tag">확인용</span> ' : ''}<span class="tag ${g.enter ? 'hot' : ''}">${g.error ? '실패' : `${g.enter ? '진입' : '미진입'} ${g.score ?? ''}점`}</span></span></h3>
     <div class="sub">${g.day ? dd(g.day) + ' ' : ''}${esc(g.time)} · 국면 ${esc(g.regime)}</div>
-    ${g.error ? `<div class="desc">${esc(g.error)}</div>` : `
+    ${g.error ? `<div class="desc" title="${esc(g.error)}">${esc(errText(g.error))}</div>` : `
     <div class="desc" style="color:var(--ink)">${esc(g.rationale)}</div>
     <div class="desc"><b>위험</b> ${esc(g.risks)}</div>
     <div class="desc"><b>가격</b> ${esc(g.valuation)}</div>

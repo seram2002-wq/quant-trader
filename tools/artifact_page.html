@@ -1376,7 +1376,7 @@
   const has = (r, k) => (r.scenarios || '').split(' ').includes(k);
   // 내 거래에 있는 시나리오 중 켜 둔 것 (브라우저에 기억, 처음엔 모두)
   const SCEN_KEY = 'qt-my-scenarios';
-  const allScen = () => Object.keys(NAMES).filter((k) => (ok('mine_whatif') || []).some((r) => has(r, k)));
+  const allScen = (rows) => Object.keys(NAMES).filter((k) => rows.some((r) => has(r, k)));
   let scenOff = [];
   try { scenOff = JSON.parse(localStorage.getItem(SCEN_KEY) || '[]'); } catch { /* 저장소 없음: 모두 켬 */ }
   const shownScen = (rows) => Object.keys(NAMES).filter((k) => !scenOff.includes(k) && rows.some((r) => has(r, k)));
@@ -1879,8 +1879,9 @@
 
   dash.draw('my-scen', (box) => {
     if (!window.QT_USER) return;
-    const on = shownScen(ok('mine_whatif') || []);
-    box.replaceChildren(mk('span', 'qt-note', '볼 시나리오'), ...allScen().map((k) => {
+    const rows = mineRows();                       // 아래 표와 같은 장부·기간 (전체로 하면 이 장부에 없는 시나리오 버튼이 생김)
+    const on = shownScen(rows);
+    box.replaceChildren(mk('span', 'qt-note', '볼 시나리오'), ...allScen(rows).map((k) => {
       const b = mk('button', 'qt-btn qt-chip', NAMES[k]);
       b.setAttribute('aria-pressed', String(on.includes(k)));
       b.onclick = () => {
